@@ -11,7 +11,7 @@ namespace ServiceGameV2 {
  //   night two, Bell's: in the hall between you and the front door once the papers are down
  //   night three, Route 9: at the roadside in the headlights
  public sealed class ServiceBlink:MonoBehaviour {
-  ServiceDirector d;GameObject figure;Animator figureAnim;Canvas canvas;RectTransform top,bottom;float closed;bool running;public bool Running=>running;
+  ServiceDirector d;GameObject figure;Animator figureAnim;Canvas canvas;RectTransform top,bottom;float closed;bool running;public bool Running=>running;public bool Focusing {get;private set;} public Vector3 FocusPoint {get;private set;}
   readonly bool[] done=new bool[3];Vector3 bellSpot;bool bellSpotSet;float nextCheck;
   public int Blinks {get;private set;} public int Shows {get;private set;} public int LastSpot {get;private set;}=-1;
   public bool FigureShown=>figure&&figure.activeSelf;public Vector3 FigureAt=>figure?figure.transform.position:Vector3.zero;public float Closed=>closed;
@@ -39,7 +39,7 @@ namespace ServiceGameV2 {
    yield return new WaitForSeconds(closedFor);yield return Lids(0,.16f);if(show&&d.Dread)d.Dread.Pulse(.5f);}
   public static bool QuietInTests; // the base regression walk to each table keeps her away; her own tests do not set it
   public bool HasFigure=>figure;
-  public void ResetForShift(){StopAllCoroutines();running=false;closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;if(figure)figure.SetActive(false);}
+  public void ResetForShift(){StopAllCoroutines();running=Focusing=false;closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;route9Done=route9SpotSet=false;if(figure)figure.SetActive(false);}
   IEnumerator Lids(float to,float seconds){float from=closed;float t=0;while(t<seconds){t+=Time.deltaTime;closed=Mathf.Lerp(from,to,t/seconds);Apply();yield return null;}closed=to;Apply();}
   public IEnumerator Blink(float hold=.08f){Blinks++;yield return Lids(1,.09f);yield return new WaitForSeconds(hold);yield return Lids(0,.16f);}
   bool Calm=>d.Phase==ServicePhase.Playing&&!d.Busy&&!d.PaperOpen&&d.NoteOpen<0&&!(d.Dialogue&&d.Dialogue.Active)&&!d.Horror.Active&&!d.Horror.Caught&&!(d.Timecard&&d.Timecard.Blocking);
@@ -56,9 +56,15 @@ namespace ServiceGameV2 {
    if(!done[1]&&d.NightIndex==1&&d.ResultAt(4)!=ServiceResult.Pending){var p=d.Property(4);if(p&&ServiceLife.Indoors(p,w)){
      if(!bellSpotSet){bellSpotSet=HallSpot(p,w,out bellSpot);}
      if(bellSpotSet&&Seen(bellSpot,3.2f,11f)){done[1]=true;StartCoroutine(Show(1,bellSpot,2.8f,ServiceScript.ApparitionBell));return;}}}
+   // V29: night three, the last house - June by the bed, the first time you are in and can see that end of the room;
+   // your eyes are turned to her (a player who never looks that way still sees her) and he says who she is
+   if(!route9Done&&d.NightIndex==2&&d.ResultAt(2)==ServiceResult.Pending){var p=d.Property(2);if(p&&ServiceLife.Indoors(p,w)&&ServiceLife.UnderRoof(w)){
+     if(!route9SpotSet)route9SpotSet=Route9Spot(p,out route9Spot);
+     if(route9SpotSet){var cam=d.Scene.View.transform.position;var head=route9Spot+Vector3.up*1.5f;float dd=Vector3.Distance(cam,head);
+      if(dd>2.2f&&dd<8.5f&&InFullView(cam,route9Spot)){route9Done=true;StartCoroutine(Route9June(route9Spot));return;}}}}
    // night three, Route 9: at the roadside in the headlights
    if(!done[2]&&d.NightIndex==2&&d.Player.InCar&&d.Scene.LateRoad&&d.Scene.LateRoad.activeInHierarchy&&d.Scene.LateRoute!=null&&d.Scene.LateRoute.Length>5){
-    var spot=RoadSpot();if(Seen(spot,14f,60f,false)){ // from the road, the verge grass can hide her legs: her head and shoulders in the lights are enough
+    var spot=RoadSpot();if(Seen(spot,12f,34f,false)){ // V29 (frame review): at up to 60 m she was a speck in the lights // from the road, the verge grass can hide her legs: her head and shoulders in the lights are enough
      done[2]=true;StartCoroutine(Show(2,spot,1.7f,ServiceScript.ApparitionRoad));}}
   }
   public Vector3 RoadSpot(){var a=d.Scene.LateRoute[4].position;var b=d.Scene.LateRoute[5].position;var f=b-a;f.y=0;f.Normalize();var spot=a+Vector3.Cross(Vector3.up,f)*3.6f;
@@ -76,15 +82,37 @@ namespace ServiceGameV2 {
   // V28 ("the girl could have a particular gesture or phrase that reminds us of our sister"): before each time she is
   // there, two soft taps - the way Sofia knocked on his door as a child - and the first time, a whisper: Sofia's words
   public int Taps {get;private set;}
+  bool route9Done,route9SpotSet;Vector3 route9Spot;public int Route9Shows {get;private set;}
+  // V29 (frame review): her head alone could be in sight past the edge of a wall, the rest of her behind it - she comes
+  // only once all of her stands in the open: head, waist, and both sides at the chest
+  public bool InFullView(Vector3 cam,Vector3 feet){var w=d.Scene.Walker.transform;var side=Vector3.Cross(Vector3.up,feet-cam);side.y=0;side=side.sqrMagnitude>.001f?side.normalized*.28f:Vector3.right*.28f;var chest=feet+Vector3.up*1.15f;
+   return ServiceInteraction.Clear(cam,feet+Vector3.up*1.5f,null,w)&&ServiceInteraction.Clear(cam,feet+Vector3.up*.8f,null,w)&&ServiceInteraction.Clear(cam,chest+side,null,w)&&ServiceInteraction.Clear(cam,chest-side,null,w);}
+  public Vector3 Route9At=>route9Spot;
+  static bool Route9Spot(ServiceProperty p,out Vector3 spot){spot=Vector3.zero;var bed=p.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name.StartsWith("bed \u2014 "));if(!bed)return false;
+   var toward=p.InteriorBounds.center-bed.position;toward.y=0;var q=bed.position+(toward.sqrMagnitude>.01f?toward.normalized:Vector3.forward)*1.2f;
+   if(!UnityEngine.AI.NavMesh.SamplePosition(q,out var h,1.4f,UnityEngine.AI.NavMesh.AllAreas))return false;spot=h.position;return true;}
+  IEnumerator Route9June(Vector3 at){running=true;Shows++;LastSpot=3;Route9Shows++;d.Hold(true); // V29 (review): held from the first moment, so the papers cannot go down under her
+   if(d.Story)d.Story.MusicBox(at+Vector3.up*1f,11f,.32f,"lullaby");yield return new WaitForSeconds(.9f);
+   if(d.ResultAt(2)!=ServiceResult.Pending||(d.Scenes&&d.Scenes.FinaleRunning)){if(d.Story)d.Story.StopMusicBox();if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;yield break;}
+   var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
+   if(figureAnim){figureAnim.Play(0,0,.3f);figureAnim.Update(0);figureAnim.speed=.05f;}
+   d.Hold(true);var head=at+Vector3.up*1.45f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   {float w=0;while(w<1.5f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}} // V29 (review): a moment for the line already up
+   if(d.Dread)d.Dread.Pulse(.5f);d.Say(ServiceScript.Route9June);if(d.Story)d.Story.Unlock("face");
+   t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   Focusing=false;Blinks++;yield return Lids(1,.08f);figure.SetActive(false);yield return new WaitForSeconds(.15f);yield return Lids(0,.2f);if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;}
   IEnumerator Show(int which,Vector3 at,float hold,string line){running=true;Shows++;LastSpot=which;
    if(which!=2){d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.32f,1.08f);yield return new WaitForSeconds(.32f);d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.28f,1.12f);Taps++;yield return new WaitForSeconds(.5f);}
    yield return Lids(1,.09f);Blinks++;
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
+   if(d.Story){d.Story.MusicBox(at+Vector3.up*1.1f,which==2?5f:7f,which==2?.24f:.2f);if(which!=2)d.Story.Unlock("taps");} // V29: June's music box, where she stands
    // held in her idle, barely breathing - a person standing where no one should be
    if(figureAnim){figureAnim.Play(0,0,Random.Range(.2f,.6f));figureAnim.Update(0);figureAnim.speed=.06f;}
    yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);if(d.Dread)d.Dread.Pulse(.45f);if(which==0)d.Narrate(ServiceScript.ApparitionWhisper);
-   float t=0;while(t<hold){t+=Time.deltaTime;var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
+   if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;} // V29: from the car your eyes go to her (the road vision)
+   float t=0;while(t<hold){t+=Time.deltaTime;if(which==2)d.Player.FocusOn(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f));var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
     if(dd.sqrMagnitude>.01f)figure.transform.rotation=Quaternion.RotateTowards(figure.transform.rotation,Quaternion.LookRotation(dd.normalized),40*Time.deltaTime);yield return null;}
+   if(which==2)Focusing=false;
    // V27 ("the girl that appears is more funny than scary"; "she suddenly comes"): on foot she is nearer at each blink,
    // and then she is in your face - the jumpscare - and gone
    if(which!=2&&d.Scare){var cam=d.Scene.View.transform;var feet=d.Scene.Walker.transform.position;var near=Vector3.Lerp(at,feet,.55f);

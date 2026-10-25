@@ -49,11 +49,13 @@ namespace ServiceGameV2 {
    foreach(var line in ServiceScript.IntroLines){upper.text="";yield return Type(upper,line,.032f);float t=0;while(t<Mathf.Clamp(line.Length*.045f,1.6f,3.6f)){t+=Dt;if(Skip())break;yield return null;}}
    upper.text="";card=null;Card(d.LongDate,d.ShiftTime,1.5f,true,null);}
   static bool Skip(){var k=UnityEngine.InputSystem.Keyboard.current;var m=UnityEngine.InputSystem.Mouse.current;return k!=null&&(k.eKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)||m!=null&&m.leftButton.wasPressedThisFrame;}
-  public void NightEnd(){var t=Clock;var floor=StartOf(d.NightIndex).AddMinutes(new[]{124,131,96}[Mathf.Clamp(d.NightIndex,0,2)]);if(t<floor)t=floor;Card("Hollis County depot",Time12(t),1.3f,false,null);}
+  public void NightEnd(){var t=Clock;var floor=StartOf(d.NightIndex).AddMinutes(new[]{124,131,96}[Mathf.Clamp(d.NightIndex,0,2)]);if(t<floor)t=floor;Card("Hollis County depot",Time12(t),1.3f,false,null,d.Story&&(!d.IsSmoke||d.IsTour||RecapInTests)?d.Story.Recap(d.NightIndex):null);}
+  // V29: after the depot card, what he knows now - typed on the black before the return of service comes up
+  public static bool RecapInTests;public int Recaps {get;private set;} public string LastRecap {get;private set;}="";
   public void Rewound(){Card("",Time12(Clock),.9f,true,null);}
-  public void Card(string top,string time,float hold,bool fromBlack,System.Action atBlack){
-   if(card!=null)StopCoroutine(card);LastCard=(top+" "+time).Trim();Cards++;card=StartCoroutine(Run(top,time,hold,fromBlack,atBlack));}
-  IEnumerator Run(string top,string time,float hold,bool fromBlack,System.Action atBlack){
+  public void Card(string top,string time,float hold,bool fromBlack,System.Action atBlack,string[] after=null){
+   if(card!=null)StopCoroutine(card);LastCard=(top+" "+time).Trim();Cards++;card=StartCoroutine(Run(top,time,hold,fromBlack,atBlack,after));}
+  IEnumerator Run(string top,string time,float hold,bool fromBlack,System.Action atBlack,string[] after=null){
    Blocking=true;upper.text=lower.text="";cardWords.alpha=1;
    // to black (instantly when a night begins, quickly otherwise)
    float a=fromBlack?1:black.color.a;while(a<1){a=Mathf.MoveTowards(a,1,Dt/.35f);black.color=new Color(0,0,0,a);yield return null;}black.color=Color.black;
@@ -64,6 +66,9 @@ namespace ServiceGameV2 {
    yield return Wait(hold);
    // the words go, then the picture comes up
    float w=1;while(w>0){w=Mathf.MoveTowards(w,0,Dt/.45f);cardWords.alpha=w;yield return null;}
+   if(after!=null&&after.Length>0){Recaps++;LastRecap=string.Join(" / ",after);upper.text=lower.text="";cardWords.alpha=1;yield return Wait(.5f);
+    foreach(var line in after){upper.text="";yield return Type(upper,line,.03f);float hl=0;while(hl<Mathf.Clamp(line.Length*.05f,1.8f,4.5f)){hl+=Dt;if(Skip())break;yield return null;}}
+    float w2=1;while(w2>0){w2=Mathf.MoveTowards(w2,0,Dt/.6f);cardWords.alpha=w2;yield return null;}upper.text="";}
    float b=1;while(b>0){b=Mathf.MoveTowards(b,0,Dt/1.25f);black.color=new Color(0,0,0,b);if(b<.55f)Blocking=false;yield return null;}
    Blocking=false;upper.text=lower.text="";card=null;
   }

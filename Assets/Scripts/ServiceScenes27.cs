@@ -33,22 +33,23 @@ namespace ServiceGameV2 {
    gloom=Img(o.transform,"Gloom",new Color(0,0,0,0),true);pageShade=Img(o.transform,"Page shade",new Color(0,0,0,0),true);
    pagePaper=Img(o.transform,"Page",new Color(.87f,.83f,.72f,0),false);var pr=pagePaper.rectTransform;pr.sizeDelta=new Vector2(400,520);pr.localRotation=Quaternion.Euler(0,0,-1.8f);
    pageText=new GameObject("Page words",typeof(RectTransform),typeof(Text)).GetComponent<Text>();pageText.transform.SetParent(pagePaper.transform,false);var tr=pageText.rectTransform;tr.anchorMin=Vector2.zero;tr.anchorMax=Vector2.one;tr.offsetMin=new Vector2(34,34);tr.offsetMax=new Vector2(-30,-30);
-   pageText.font=hand?hand:Resources.Load<Font>("Fonts/CourierPrime-Regular");pageText.fontSize=34;pageText.color=new Color(.16f,.11f,.09f,0);pageText.alignment=TextAnchor.UpperLeft;pageText.resizeTextForBestFit=true;pageText.resizeTextMaxSize=36;pageText.resizeTextMinSize=18;
+   pageText.font=hand?hand:Resources.Load<Font>("Fonts/CourierPrime-Regular");pageText.fontSize=34;pageText.color=new Color(.16f,.11f,.09f,0);pageText.alignment=TextAnchor.UpperLeft;pageText.resizeTextForBestFit=true;pageText.resizeTextMaxSize=36;pageText.resizeTextMinSize=14;pageText.verticalOverflow=VerticalWrapMode.Truncate; /* V29: a long page shrinks to fit (Harrow's sermon ran off the paper at 18) */
    pageHint=new GameObject("Page hint",typeof(RectTransform),typeof(Text)).GetComponent<Text>();pageHint.transform.SetParent(o.transform,false);var hr=pageHint.rectTransform;hr.anchorMin=hr.anchorMax=new Vector2(.5f,0);hr.anchoredPosition=new Vector2(0,40);hr.sizeDelta=new Vector2(800,30);
-   pageHint.font=Resources.Load<Font>("Fonts/CourierPrime-Regular");typedFont=pageHint.font;pageHint.fontSize=16;pageHint.alignment=TextAnchor.MiddleCenter;pageHint.color=new Color(1,1,1,0);pageHint.text="E   PUT IT DOWN";}
+   pageHint.font=Resources.Load<Font>("Fonts/CourierPrime-Regular");typedFont=pageHint.font;pageHint.fontSize=16;pageHint.alignment=TextAnchor.MiddleCenter;pageHint.color=new Color(1,1,1,0);pageHint.text="E   PUT IT DOWN";var ho=pageHint.gameObject.AddComponent<Outline>();ho.effectColor=new Color(0,0,0,.85f);ho.effectDistance=new Vector2(1.5f,-1.5f);}
   Image Img(Transform parent,string name,Color c,bool full){var i=new GameObject(name,typeof(RectTransform),typeof(Image)).GetComponent<Image>();i.transform.SetParent(parent,false);if(full){var r=i.rectTransform;r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=new Vector2(-60,-60);r.offsetMax=new Vector2(60,60);}i.color=c;i.raycastTarget=false;return i;}
   // ---- V28 story: papers you can read (ServiceV28Readables places them; each shows on its own night)
-  sealed class Readable{public string key,prompt,text,thought;public int night;public bool typed;public Transform t;public bool read;}
+  sealed class Readable{public string key,prompt,text,thought,note,glance;public int night;public bool typed;public Transform t;public bool read,glanced;}
   readonly System.Collections.Generic.List<Readable> readables=new System.Collections.Generic.List<Readable>();Readable reading;bool pageHolds=true;
   public int ReadablesRead {get;private set;} public string LastReadable {get;private set;}="";
   static Readable Def(string key){switch(key){
-   case "harrow-photo":return new Readable{key=key,night=0,typed=false,prompt="E   Look behind the photograph",text=ServiceScript.ReadHarrowPhoto,thought=ServiceScript.ThoughtHarrowPhoto};
-   case "vale-letter":return new Readable{key=key,night=1,typed=false,prompt="E   Read the letter",text=ServiceScript.ReadValeLetter,thought=ServiceScript.ThoughtValeLetter};
-   case "morrow-bulletin":return new Readable{key=key,night=1,typed=true,prompt="E   Read the bulletin",text=ServiceScript.ReadMorrowBulletin,thought=ServiceScript.ThoughtMorrowBulletin};
-   case "vale-clipping":return new Readable{key=key,night=2,typed=true,prompt="E   Read the clipping",text=ServiceScript.ReadValeClipping,thought=ServiceScript.ThoughtValeClipping};
+   case "harrow-photo":return new Readable{key=key,night=0,typed=false,prompt="E   Look behind the photograph",text=ServiceScript.ReadHarrowPhoto,thought=ServiceScript.ThoughtHarrowPhoto,note="photo",glance=ServiceScript.GlanceHarrowPhoto};
+   case "vale-letter":return new Readable{key=key,night=1,typed=false,prompt="E   Read the letter",text=ServiceScript.ReadValeLetter,thought=ServiceScript.ThoughtValeLetter,note="door",glance=ServiceScript.GlanceValeLetter};
+   case "morrow-bulletin":return new Readable{key=key,night=1,typed=true,prompt="E   Read the bulletin",text=ServiceScript.ReadMorrowBulletin,thought=ServiceScript.ThoughtMorrowBulletin,note="floor",glance=ServiceScript.GlanceMorrowBulletin};
+   case "harrow-sermon":return new Readable{key=key,night=1,typed=false,prompt="E   Read his notes",text=ServiceScript.ReadHarrowSermon,thought=ServiceScript.ThoughtHarrowSermon,note="five",glance=ServiceScript.GlanceHarrowSermon}; // V29
+   case "vale-clipping":return new Readable{key=key,night=2,typed=true,prompt="E   Read the clipping",text=ServiceScript.ReadValeClipping,thought=ServiceScript.ThoughtValeClipping,note="sister",glance=ServiceScript.GlanceValeClipping};
    default:return null;}}
   void FindReadables(){if(readables.Count>0||!d||!d.Scene)return;foreach(var t in d.Scene.GetComponentsInChildren<Transform>(true)){if(!t.name.StartsWith("V28 readable"))continue;int k=t.name.IndexOf("— ");if(k<0)continue;var r=Def(t.name.Substring(k+2).Trim());if(r==null)continue;r.t=t;readables.Add(r);}}
-  void ShowReadables(){FindReadables();foreach(var r in readables){r.read=false;if(r.t&&r.t.GetComponent<Renderer>())r.t.gameObject.SetActive(r.night==d.NightIndex);}}
+  void ShowReadables(){FindReadables();foreach(var r in readables){r.read=r.glanced=false;if(r.t&&r.t.GetComponent<Renderer>())r.t.gameObject.SetActive(r.night==d.NightIndex);}}
   Readable NearReadable(){if(!d||PageOpen||Frozen||d.Busy||d.Player.InCar||d.Horror.Active||d.Horror.Caught||FinaleRunning)return null;var cam=d.Scene.View.transform;Readable best=null;float bd=9;
    foreach(var r in readables){if(!r.t||r.night!=d.NightIndex||!r.t.gameObject.activeInHierarchy&&r.t.GetComponent<Renderer>())continue;var to=r.t.position-cam.position;float dist=to.magnitude;if(dist>(r.key=="harrow-photo"?2.6f:2.1f)||dist>=bd)continue;
     if(Vector3.Dot(cam.forward,to.normalized)<.82f)continue;if(!ServiceInteraction.Clear(cam.position,r.t.position+Vector3.up*.02f,r.key=="harrow-photo"?r.t.parent:r.t,d.Scene.Walker.transform))continue;
@@ -60,7 +61,7 @@ namespace ServiceGameV2 {
   void OpenText(string text,bool typed,bool hold){PageOpen=true;pageHolds=hold;pageAt=Time.unscaledTime;pageMinHold=hold?.35f:1.2f;if(hold)d.Hold(true);d.Audio.Paper();pageText.font=typed?(typedFont?typedFont:pageText.font):(hand?hand:pageText.font);pageText.fontSize=typed?28:34;pageText.resizeTextMaxSize=typed?30:36;pageText.text=text;
    pageShade.color=new Color(0,0,0,.62f);pagePaper.color=typed?new Color(.90f,.88f,.80f,1):new Color(.87f,.83f,.72f,1);pageText.color=new Color(.18f,.1f,.08f,1);pageHint.color=new Color(1,1,1,hold?.7f:0);}
   Font typedFont;
-  public void ResetForShift(){StopAllCoroutines();CancelOutside();reading=null;valeOpenFor=0;valeWarned=valeKnocked=valeCame=valeOutside=freezeDone=pagerShown=false;bellWarned=bellLeft=bellKept=false;Frozen=FinaleRunning=false;ClosePage();ShowReadables();gloomTarget=0;ServiceJumpscare.Glitch=0; /* V28b (review): a freeze cut short by quitting no longer leaves its tape glitch on */if(gloom)gloom.color=new Color(0,0,0,0);
+  public void ResetForShift(){StopAllCoroutines();glancing=false;CancelOutside();reading=null;valeOpenFor=0;valeWarned=valeKnocked=valeCame=valeOutside=freezeDone=pagerShown=false;bellWarned=bellLeft=bellKept=false;Frozen=FinaleRunning=false;ClosePage();ShowReadables();gloomTarget=0;ServiceJumpscare.Glitch=0; /* V28b (review): a freeze cut short by quitting no longer leaves its tape glitch on */if(gloom)gloom.color=new Color(0,0,0,0);
    if(d&&d.Audio)d.Audio.Hush=false;if(d&&d.Scene.Flashlight)d.Scene.Flashlight.intensity=d.TorchExposure?ServiceTorchExposure.Throw:d.Scene.Flashlight.intensity;}
   void Update(){
    if(!d)return;if(gloom)gloom.color=new Color(0,0,0,Mathf.MoveTowards(gloom.color.a,gloomTarget,Time.unscaledDeltaTime*1.4f));
@@ -68,11 +69,23 @@ namespace ServiceGameV2 {
    if(PageOpen){if(d.Phase==ServicePhase.Paused)return;if(d.Phase!=ServicePhase.Playing){ClosePage();return;}var k=Keyboard.current;var m=Mouse.current;if(Time.unscaledTime-pageAt>pageMinHold&&d.ResumedFrame!=Time.frameCount&&(k!=null&&(k.eKey.wasPressedThisFrame||k.escapeKey.wasPressedThisFrame)||m!=null&&m.leftButton.wasPressedThisFrame))PutDown();return;}
    if(d.Phase!=ServicePhase.Playing)return;
    if(!pagerShown&&d.ShiftCardTime>9f&&d.Player.InCar&&!(d.Timecard&&d.Timecard.Blocking)&&!d.PaperOpen&&d.DepotIntroDone&&string.IsNullOrEmpty(d.Notice)&&!(d.Blink&&d.Blink.Running)){ /* V28b (review): after the clipboard and the depot line, not under or over them */pagerShown=true;StartCoroutine(Pager(d.NightIndex));}
-   ValeDoor();BellReturn();}
+   ValeDoor();BellReturn();Glance();}
+  // V29 ("players oblivious... not looking at something they are supposed to"): the first time you are near tonight's
+  // paper and can see it, your eyes go to it for a moment and he says what it is - then it is yours to read or not
+  public int Glances {get;private set;} public string LastGlance {get;private set;}="";public static bool GlanceInTests;bool glancing;public bool Glancing=>glancing;public Vector3 LastGlanceAt {get;private set;}
+  void Glance(){if(glancing||(d.IsSmoke&&!d.IsTour&&!GlanceInTests))return;if(PageOpen||Frozen||FinaleRunning||d.Busy||d.PaperOpen||d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.NoteOpen>=0||(d.Timecard&&d.Timecard.Blocking)||(d.Dialogue&&d.Dialogue.Active))return;
+   if(Time.frameCount%5!=0)return;FindReadables();var cam=d.Scene.View.transform;var w=d.Scene.Walker.transform.position;
+   foreach(var r in readables){if(r.glanced||r.read||!r.t||r.night!=d.NightIndex)continue;var at=r.t.position;if(Vector3.Distance(at,cam.position)>3.6f)continue;
+    var hp=r.t.GetComponentInParent<ServiceProperty>();if(hp&&!(ServiceLife.Indoors(hp,w)&&ServiceLife.UnderRoof(w)))continue;
+    if(!ServiceInteraction.Clear(cam.position,at+Vector3.up*.02f,r.key=="harrow-photo"?r.t.parent:r.t,d.Scene.Walker.transform))continue;
+    r.glanced=true;StartCoroutine(GlanceAt(r));return;}}
+  IEnumerator GlanceAt(Readable r){glancing=true;Glances++;LastGlance=r.key;LastGlanceAt=r.t.position;d.Hold(true);float t=0;while(t<1.15f&&r.t){t+=Time.deltaTime;d.Player.FocusOn(r.t.position,1-Mathf.Exp(-Time.deltaTime*6f));yield return null;}
+   {float w=0;while(w<2f&&r.t&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.FocusOn(r.t.position,1-Mathf.Exp(-Time.deltaTime*6f));yield return null;}} // V29 (review): not over the house's own line
+   if(!string.IsNullOrEmpty(r.glance)){d.Say(r.glance);float h=0;while(h<.8f&&r.t){h+=Time.deltaTime;d.Player.FocusOn(r.t.position,1-Mathf.Exp(-Time.deltaTime*6f));yield return null;}}d.Hold(false);glancing=false;}
   // ---- the hospital, on the pager (one page at the start of each night, the last in the last house)
   public static string Clock12(System.DateTime t)=>t.ToString("h:mm tt",System.Globalization.CultureInfo.InvariantCulture);
   IEnumerator Pager(int night){var line=new[]{ServiceScript.Pager0,ServiceScript.Pager1,ServiceScript.Pager2}[Mathf.Clamp(night,0,2)];var thought=new[]{ServiceScript.PagerThought0,ServiceScript.PagerThought1,ServiceScript.PagerThought2}[Mathf.Clamp(night,0,2)];
-   d.Audio.HorrorAt("pager",d.Scene.View.transform.position+d.Scene.View.transform.right*.3f-Vector3.up*.3f,.5f);yield return new WaitForSeconds(.6f);{float w0=0;while(!string.IsNullOrEmpty(d.Notice)&&w0<12f){w0+=Time.deltaTime;yield return null;}}LastPager=line;d.Say(line);
+   d.Audio.HorrorAt("pager",d.Scene.View.transform.position+d.Scene.View.transform.right*.3f-Vector3.up*.3f,.5f);yield return new WaitForSeconds(.6f);{float w0=0;while(!string.IsNullOrEmpty(d.Notice)&&w0<12f){w0+=Time.deltaTime;yield return null;}}LastPager=line;d.Say(line);if(d.Story)d.Story.Unlock(night==0?"sofia":night==1?"june":null);
    yield return new WaitForSeconds(7.5f);{float w=0;while(!string.IsNullOrEmpty(d.Notice)&&d.Notice!=line&&w<10f){w+=Time.deltaTime;yield return null;}}d.Say(thought);}
   // ---- Harrow's, night two: footsteps behind you before the breathing
   public IEnumerator HarrowBuildup(ServiceProperty p){Buildups++;var cam=d.Scene.View.transform;var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled&&Vector3.Distance(l.transform.position,p.TableApproach.position)<6f).ToList();
@@ -152,14 +165,19 @@ namespace ServiceGameV2 {
   // the book at your feet - "E Read the book"
   bool BookInReach{get{var b=d.Books?d.Books.StairBook:null;if(!b||PageOpen||Frozen||d.Busy||d.Player.InCar||d.Horror.Active)return false;var to=b.position-d.Scene.View.transform.position;return to.magnitude<2.4f&&Vector3.Dot(d.Scene.View.transform.forward,to.normalized)>.8f;}}
   public bool PagerShown=>pagerShown;
-  public bool CanReadPage=>BookInReach||NearReadable()!=null;
+  public bool CanReadPage=>BookInReach||NearReadable()!=null;public bool NearReadableRead=>!BookInReach&&NearReadable() is Readable r&&r.read;
   float pageAt;
-  public void ReadPage(){if(BookInReach){Pages++;bellWarned=true;reading=null;OpenText(ServiceScript.BellPage,false,true);return;}
-   var r=NearReadable();if(r==null)return;reading=r;ReadablesRead++;LastReadable=r.key;OpenText(r.text,r.typed,true);}
+  public void ReadPage(){if(BookInReach){Pages++;bellWarned=true;reading=null;OpenText(ServiceScript.BellPage,false,true);if(d.Story&&d.Story.Unlock("stairs",true))pageNoted=true;return;}
+   var r=NearReadable();if(r==null)return;reading=r;ReadablesRead++;LastReadable=r.key;OpenText(r.text,r.typed,true);if(d.Story){if(d.Story.Unlock(r.note,true))pageNoted=true;if(r.key=="harrow-sermon"&&d.Story.Unlock("devil",true))pageNoted=true;}}
+  bool pageNoted; // V29 (review): the line was spent under the page's shade before it was put down
   public void SmokeClosePage(){ClosePage();}
+  // V29 tests: show any page, and whether every letter of it is on the paper (nothing cut off the bottom)
+  public void SmokeShow(string text,bool typed){OpenText(text,typed,true);}
+  public bool PageFits=>ServiceHUD.FitsAtMin(pageText);
+  public int PageFontSize=>pageText?pageText.cachedTextGenerator.fontSizeUsedForBestFit:0;
   // put the page down as the player does (E): the thought after it, the first time
   public void PutDown(){if(!PageOpen)return;var was=reading;ClosePage();if(was!=null){if(!was.read){was.read=true;d.Say(was.thought);}}else if(pageHolds)d.Say(d.ResultAt(4)==ServiceResult.Pending?ServiceScript.BellPageThoughtPending:ServiceScript.BellPageThought);}
-  void ClosePage(){if(!PageOpen)return;PageOpen=false;ClosedFrame=Time.frameCount;if(pageHolds)d.Hold(false);reading=null;if(d.Audio)d.Audio.Paper();pageShade.color=new Color(0,0,0,0);pagePaper.color=new Color(.87f,.83f,.72f,0);pageText.color=new Color(.16f,.11f,.09f,0);pageHint.color=new Color(1,1,1,0);}
+  void ClosePage(){if(!PageOpen)return;PageOpen=false;ClosedFrame=Time.frameCount;if(pageNoted){pageNoted=false;if(d.Story)d.Story.Nudge();}if(pageHolds)d.Hold(false);reading=null;if(d.Audio)d.Audio.Paper();pageShade.color=new Color(0,0,0,0);pagePaper.color=new Color(.87f,.83f,.72f,0);pageText.color=new Color(.16f,.11f,.09f,0);pageHint.color=new Color(1,1,1,0);}
   // ---- 1 County Route 9: the last house
   public void Finale(ServiceProperty p){if(FinaleRunning)return;StartCoroutine(FinaleRun(p));}
   IEnumerator FinaleRun(ServiceProperty p){FinaleRunning=true;Finales++;d.Hold(true);var cam=d.Scene.View.transform;var torch=d.Scene.Flashlight;

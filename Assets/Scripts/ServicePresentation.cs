@@ -35,7 +35,7 @@ namespace ServiceGameV2 {
   void LateUpdate(){
    if(!d)return;
    if(d.Phase==ServicePhase.Title){
-    float dt=ServiceMenus.Dt;introElapsed+=Mathf.Min(dt,.1f);clock+=dt;
+    float dt=ServiceMenus.Dt;if(Time.realtimeSinceStartup>=ServiceMenus.SettleUntil&&Time.frameCount>20)introElapsed+=Mathf.Min(dt,.1f);clock+=dt; // V29: not while the display is settling
     if(!d.IsSmoke&&introElapsed>.7f&&((Keyboard.current!=null&&Keyboard.current.anyKey.wasPressedThisFrame)||(Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame)))skipped=true;
     int night=d.HasSavedRoute?Mathf.Clamp(PlayerPrefs.GetInt(d.IsSmoke?"SERVICE.test.night":"SERVICE.v5.night",0),0,2):0;
     if(shots.Count==0||night!=orderNight){BuildShots(night);shot=-1;}

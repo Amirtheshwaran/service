@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 namespace ServiceGameV2 {
@@ -14,7 +15,7 @@ namespace ServiceGameV2 {
   // room it no longer swings at the air where it stands - it comes at you, fast and straight into your face, then strikes
   bool lunging;float lungeTime,lungeSpeed,strikeAt;
   public int Lunges {get;private set;} public float LungeGap {get;private set;} public float LungeClosest {get;private set;}=99;public bool Lunging=>lunging;
-  bool armedReturn,returnEncounter,impactPlayed,bellShut,seenReveal,stairStalk;float armedAt;
+  bool armedReturn,returnEncounter,impactPlayed,bellShut,seenReveal,stairStalk,fromShutRoom;public bool FromShutRoom=>fromShutRoom;public bool QuietFrontDoor {get;private set;}float armedAt;
   public bool SeenReveal=>seenReveal;public bool StairStalk=>stairStalk;public void DisarmReturnAmbush(){armedReturn=false;}
   public void ArmReturnAmbush(){armedReturn=true;armedAt=Time.time;bellShut=false;}
   // V28: Bell's door, shut quietly behind you so it can bang open as you go - you can still open it and go back in
@@ -39,7 +40,7 @@ namespace ServiceGameV2 {
   public void HoldNerve(float dt){if(!NerveActive)return;Fear=Mathf.Max(0,Fear-.1f*dt);}
   // Objective (small, top-left) and inner-voice subtitle, in the manner of a found-footage walk-through rather than an arcade prompt.
   public string Headline=>p&&p.Encounter==EncounterKind.LookAway&&!returnEncounter?ServiceScript.LookAwayHeadline:Phase==PursuitPhase.Chase||returnEncounter&&d.Player.InCar?d.Player.InCar?(d.Player.EngineRunning?ServiceScript.ChaseDriveHeadline:ServiceScript.ChaseStartCarHeadline):ServiceScript.ChaseHeadlineOnFoot:"";
-  public string Instruction=>p&&p.Encounter==EncounterKind.LookAway?(Elapsed<1.8f?p.RevealLine:ServiceScript.LookAwayLines[Mathf.Clamp((int)((Elapsed-1.8f)/3.2f),0,ServiceScript.LookAwayLines.Length-1)]):Phase==PursuitPhase.Chase||returnEncounter&&d.Player.InCar?d.Player.InCar?(d.Player.EngineRunning?ServiceScript.ChaseDrive:ServiceScript.ChaseStartCar):ServiceScript.ChaseOnFoot:p?p.RevealLine:"";
+  public string Instruction=>p&&p.Encounter==EncounterKind.LookAway?(Elapsed<1.8f?p.RevealLine:ServiceScript.LookAwayLines[Mathf.Clamp((int)((Elapsed-1.8f)/3.2f),0,ServiceScript.LookAwayLines.Length-1)]):Phase==PursuitPhase.Chase||returnEncounter&&d.Player.InCar?d.Player.InCar?(d.Player.EngineRunning?ServiceScript.ChaseDrive:ServiceScript.ChaseStartCar):ServiceScript.ChaseOnFoot:p?(fromShutRoom?ServiceScript.ValeShutRoom:p.RevealLine):"";
   public string DeathLine=>p?p.DeathLine:"There is no record of your return.";
   ServiceDirector d;ServiceProperty p;NavMeshDataInstance nav;Animator[] animators;
   float repath,steps,growl,movingFor;Vector3 stillOrigin;bool stillAnchored,ignitionEscape;Vector3 lastWalker;readonly float[] approach=new float[6];readonly int[] cue=new int[6];
@@ -47,7 +48,7 @@ namespace ServiceGameV2 {
   public float GazeSeconds=>gazeSeconds;
   void LateUpdate(){if(Agent&&animators!=null)foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){if(lunging){a.SetBool("Moving",true);a.speed=1.9f;continue;}a.SetBool("Moving",Phase==PursuitPhase.Chase&&p.Encounter==EncounterKind.Pursuit&&Agent.velocity.sqrMagnitude>.08f);a.speed=Phase==PursuitPhase.Chase?Mathf.Clamp(Agent.velocity.magnitude/(p.CreatureVariant==3?4.8f:2.2f),.8f,p.CreatureVariant==3?1.4f:2.1f):1;}}
   public void Initialize(ServiceDirector director){d=director;nav=NavMesh.AddNavMeshData(d.Scene.Navigation);Agent=d.Scene.Entity.GetComponent<NavMeshAgent>();animators=d.Scene.Entity.GetComponentsInChildren<Animator>(true);ResetEncounter();}
-  public void ResetEncounter(){bellShut=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
+  public void ResetEncounter(){bellShut=false;QuietFrontDoor=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=fromShutRoom=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
   static void DriveProgress(ServiceProperty p,Vector3 at,out float fromDoor,out float lateral){
    var r=p.ApproachRoute;fromDoor=0;lateral=float.MaxValue;if(r==null||r.Length<2){var o=at-p.Door.position;o.y=0;fromDoor=o.magnitude;lateral=0;return;}
    float total=0;for(int i=1;i<r.Length;i++)total+=Vector3.Distance(r[i-1],r[i]);
@@ -75,13 +76,16 @@ namespace ServiceGameV2 {
    stairStalk=returning&&!d.Player.InCar&&ServiceLife.Indoors(p,d.Scene.Walker.transform.position);
    // V28b (audit): you can shut the front door from inside now, and a creature walks through a shut leaf where you cannot -
    // a chase never starts with your way out shut: the door bangs open as it comes
-   if((p.Encounter==EncounterKind.Pursuit||returning)&&!d.Player.InCar&&d.Life&&p.DoorPanel&&(d.Life.DoorOpenDegrees(p.Index)<25f&&!d.Life.DoorMoving(p.Index)||d.Life.DoorClosing(p.Index))){d.DoorOpenedByItself(p.Index);d.Life.OpenDoor(p,true,false,.18f); /* V28b (review): a bang (not a door already being banged open by the ambush) */if(d.Audio)d.Audio.HorrorAt("doorslam",p.Door.position,.6f);}
+   if((p.Encounter==EncounterKind.Pursuit||returning)&&!d.Player.InCar&&d.Life&&p.DoorPanel&&(d.Life.DoorOpenDegrees(p.Index)<25f&&!d.Life.DoorMoving(p.Index)||d.Life.DoorClosing(p.Index))){d.DoorOpenedByItself(p.Index);bool upstairs=p.Index==1&&d.NightIndex==2&&p.Encounter==EncounterKind.Pursuit&&!returning&&!spawnSet;QuietFrontDoor=upstairs;
+    /* V29: on night three it comes from Mother's room upstairs - her front door only creaks open (a slam there too said it came in) */
+    d.Life.OpenDoor(p,true,false,upstairs?1.1f:.18f); /* V28b (review): a bang (not a door already being banged open by the ambush) */if(d.Audio)d.Audio.HorrorAt(upstairs?"woodstress":"doorslam",p.Door.position,upstairs?.3f:.6f);}
    if(!returning&&p.Encounter==EncounterKind.Pursuit)d.ClearNotice(); // FF-8: the reveal line is not hidden under a leftover subtitle
    d.Scene.Entity.transform.SetPositionAndRotation(p.EntitySpawn.position,p.EntitySpawn.rotation);
    if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==p.CreatureVariant);
    d.Scene.Entity.SetActive(true);
    var spawn=returning?p.OpeningCentre+p.Inward*1.1f:p.EntitySpawn.position; // V27: Bell's ambush comes out of his front door (from the back room nobody ever saw it - "monster not coming, maybe stuck")
    if(spawnSet)spawn=spawnAt;
+   else if(p.Index==1&&d.NightIndex==2&&p.Encounter==EncounterKind.Pursuit&&!returning&&ShutRoomSpawn(p,out var shut)){spawn=shut;fromShutRoom=true;d.Say(ServiceScript.ValeShutRoom);if(d.Audio){d.Audio.HorrorAt("doorslam",shut+Vector3.up*1.2f,.7f);d.Audio.HorrorAt("woodstress",shut+Vector3.up,.45f);}}
    else if(p.Encounter==EncounterKind.Pursuit&&!returning){spawn=ExtendedSpawn(spawn);
     // V28 ("on day 2 he did not spawn"): at Morrow's it set off out of sight behind you and a player who ran never saw it.
     // It stands where you can see it - on the gallery, never between you and the stairs - and you turn to it
@@ -139,7 +143,7 @@ namespace ServiceGameV2 {
     if(LookAwaySeconds>=8){Complete();d.Say(ServiceScript.LookAwaySurvived);return;}if(Elapsed>28)Catch();return;
    }
    if(d.Player.InCar&&(!ignitionEscape||(d.Player.EngineRunning&&d.Player.Speed>3))){Complete();d.Audio.DoorAt(d.Scene.Car.position);d.Say(ServiceScript.Escaped);return;}
-   if(Phase==PursuitPhase.Reveal){var to=d.Scene.Walker.transform.position-Agent.transform.position;to.y=0;if(to.sqrMagnitude>.1f)Agent.transform.rotation=Quaternion.RotateTowards(Agent.transform.rotation,Quaternion.LookRotation(to),80*Time.deltaTime);if(Elapsed<(returnEncounter?2.4f:seenReveal?4.2f:3.1f))return;Phase=PursuitPhase.Chase;Elapsed=0;Agent.isStopped=false;}
+   if(Phase==PursuitPhase.Reveal){var to=d.Scene.Walker.transform.position-Agent.transform.position;to.y=0;if(to.sqrMagnitude>.1f)Agent.transform.rotation=Quaternion.RotateTowards(Agent.transform.rotation,Quaternion.LookRotation(to),80*Time.deltaTime);if(Elapsed<(returnEncounter?2.4f:seenReveal?4.2f:fromShutRoom?1.6f:3.1f))return; /* V29: out of the shut room it does not stand and look for long */Phase=PursuitPhase.Chase;Elapsed=0;Agent.isStopped=false;if(fromShutRoom){Agent.speed=5.9f;if(d.Notice==ServiceScript.ValeShutRoom)d.ClearNotice();}} /* V29 (review): the run line is not hidden under "Mother's room" once it runs */
    var pursuitTarget=d.Player.InCar?d.Scene.Car.position:d.Scene.Walker.transform.position;float distance=Vector3.Distance(Agent.transform.position,pursuitTarget);
    // The closed car door buys a short, visible attack wind-up. It does not
    // dismiss the pursuer: staying parked still ends in capture.
@@ -152,13 +156,18 @@ namespace ServiceGameV2 {
    float targetSpeed=Mathf.Lerp(5.65f,6.25f,Mathf.Clamp01(Elapsed/16))+surge*.55f;
    /* V28: after a reveal where you see it (Morrow's night two) it is only metres off - it stalks for a few seconds, slower than your run, faster than your walk; then it runs */if((seenReveal&&Elapsed<6f)||(stairStalk&&Elapsed<6.5f)){targetSpeed=Mathf.Min(targetSpeed,4.2f);if(Agent.speed>4.2f)Agent.speed=4.2f;}
    /* V28b: out of the house it is slower than your run (5.2 against 5.5), faster than your stagger and your walk - running
-      straight for the car gets away; stopping, walking or running out of breath does not */if(!d.Player.InCar&&!ServiceLife.Indoors(p,d.Scene.Walker.transform.position))targetSpeed=Mathf.Min(targetSpeed,5.2f);
-   if(d.Player.InCar&&ignitionEscape)targetSpeed=4.1f;Agent.acceleration=14;Agent.angularSpeed=380;Agent.speed=Mathf.MoveTowards(Agent.speed,targetSpeed,Time.deltaTime*2.5f);
+      straight for the car gets away; stopping, walking or running out of breath does not */if(!d.Player.InCar&&!ServiceLife.Indoors(p,d.Scene.Walker.transform.position))targetSpeed=Mathf.Min(targetSpeed,fromShutRoom?5.45f:5.2f); /* V29: night three's shut-room thing all but keeps your pace outside - run at once or it has you */
+   if(d.Player.InCar&&ignitionEscape)targetSpeed=4.1f;Agent.acceleration=fromShutRoom?40:14;Agent.angularSpeed=fromShutRoom?900:380; /* V29: the shut-room thing takes her upstairs hall and stairs at speed (it lost seconds on every corner) */Agent.speed=Mathf.MoveTowards(Agent.speed,targetSpeed,Time.deltaTime*2.5f);
    repath-=Time.deltaTime;if(repath<=0){repath=.16f;var target=pursuitTarget;if(distance>6&&!d.Player.InCar)target+=Vector3.ClampMagnitude(d.Scene.Walker.velocity,3)*.3f;if(NavMesh.SamplePosition(target,out var goal,2,NavMesh.AllAreas))Agent.SetDestination(goal.position);}
    steps-=Time.deltaTime;if(steps<=0&&Agent.velocity.sqrMagnitude>.2f){steps=Mathf.Clamp(1.65f/Agent.velocity.magnitude,.25f,.48f);d.Audio.MonsterFootstep(Agent.transform.position);}growl-=Time.deltaTime;if(growl<=0){growl=distance<7?3.7f:7.5f;d.Audio.HorrorAt(p.Index%2==0?"growl":"breath",Agent.transform.position,distance<7?.42f:.29f);}
    var delta=pursuitTarget-Agent.transform.position;bool blocked=Physics.Linecast(Agent.transform.position+Vector3.up,d.Scene.View.transform.position,out var obstruction,~((1<<8)|(1<<9)),QueryTriggerInteraction.Ignore)&&obstruction.collider!=d.Scene.Walker;if(d.Player.InCar?delta.magnitude<2.25f:delta.magnitude<1.55f&&!blocked)Catch();
   }
-  void Complete(){Phase=PursuitPhase.Escaped;Agent.isStopped=true;d.Audio.Pursuit(false);d.Audio.SilenceThreat();d.Scene.Entity.SetActive(false);}
+  // V29 ("3rd night not that hard as v27 1st night... the 1st floor monster"): night three at Vale's it comes out of the
+  // upstairs room nobody has opened since '58 - the far end of her upstairs hall, about ten metres behind you at her desk;
+  // the way out is the other way, so it never stands between you and the stairs, but it does not give you any time either
+  bool ShutRoomSpawn(ServiceProperty prop,out Vector3 at){at=Vector3.zero;var parts=prop.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("shut-bed")||t.name.StartsWith("shut-chest")).ToList();if(parts.Count==0)return false;
+   var c=Vector3.zero;foreach(var t in parts)c+=t.position;c/=parts.Count;if(!NavMesh.SamplePosition(c,out var h,1.6f,NavMesh.AllAreas))return false;at=h.position;return true;}
+  void Complete(){if(d.Story&&p)d.Story.Survived(p.Index);Phase=PursuitPhase.Escaped;Agent.isStopped=true;d.Audio.Pursuit(false);d.Audio.SilenceThreat();d.Scene.Entity.SetActive(false);}
   Vector3 CaptureFocus(){foreach(var animator in animators)if(animator&&animator.gameObject.activeInHierarchy)foreach(var bone in animator.GetComponentsInChildren<Transform>()){var name=bone.name.ToLowerInvariant();if(name=="head"||name.EndsWith(":head")||name.EndsWith("_head"))return bone.position;}return Agent.transform.position+Vector3.up*1.75f;}
   public void Catch(){if(!Active)return;Phase=PursuitPhase.Attack;Elapsed=0;impactPlayed=false;scared=false;Agent.isStopped=true;Agent.ResetPath();
    var direction=d.Scene.Walker.transform.position-Agent.transform.position;direction.y=0;if(direction.sqrMagnitude>.01f)Agent.transform.rotation=Quaternion.LookRotation(direction);

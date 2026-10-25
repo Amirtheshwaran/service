@@ -43,6 +43,6 @@ namespace ServiceGameV2 {
   // V27: he gets you - his face in yours (the jumpscare), then the epilogue
   void Caught(){Chasing=false;Catches++;d.Audio.Pursuit(false);Play("Run",1.1f);
    d.EndWithScare(ServiceScript.EndingWalter,walter.transform,"roar",.9f);}
-  void End(bool escaped){Chasing=false;Escaped=escaped;d.Audio.Pursuit(false);if(walter)Play("Idle",1);if(escaped)d.Say(ServiceScript.WalterEscaped);}
+  void End(bool escaped){Chasing=false;Escaped=escaped;d.Audio.Pursuit(false);if(walter)Play("Idle",1);if(escaped){d.Say(ServiceScript.WalterEscaped);if(d.Story)d.Story.Survived(0);}}
  }
 }

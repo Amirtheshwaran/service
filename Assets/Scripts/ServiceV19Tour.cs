@@ -51,8 +51,11 @@ namespace ServiceGameV2 {
   // ---- looking and walking (smooth, like a player with a mouse)
   float Yaw=>d.Scene.Walker.transform.eulerAngles.y;
   float Pitch{get{var x=d.Scene.View.transform.localEulerAngles.x;return x>180?x-360:x;}}
-  IEnumerator Look(Vector3 target,float seconds){float y0=Yaw,p0=Pitch;var delta=target-d.Scene.View.transform.position;float y1=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,p1=-Mathf.Atan2(delta.y,new Vector2(delta.x,delta.z).magnitude)*Mathf.Rad2Deg;
-   float t=0;while(t<seconds){t+=Time.deltaTime;float k=Mathf.SmoothStep(0,1,t/seconds);d.Player.SmokeLook(Mathf.LerpAngle(y0,y1,k),Mathf.Lerp(p0,p1,k));yield return null;}}
+  // V29: while the game turns the view (a glance at a paper, June) the tour does not pull it about; it looks afterwards
+  IEnumerator Look(Vector3 target,float seconds){float y0=0,p0=0,y1=0,p1=0,t=0;bool set=false;float guard=Time.time+seconds+8f;
+   while(t<seconds&&Time.time<guard){if(d.Focusing){set=false;yield return null;continue;}
+    if(!set){y0=Yaw;p0=Pitch;var delta=target-d.Scene.View.transform.position;y1=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;p1=-Mathf.Atan2(delta.y,new Vector2(delta.x,delta.z).magnitude)*Mathf.Rad2Deg;t=0;set=true;}
+    t+=Time.deltaTime;float k=Mathf.SmoothStep(0,1,t/seconds);d.Player.SmokeLook(Mathf.LerpAngle(y0,y1,k),Mathf.Lerp(p0,p1,k));yield return null;}}
   IEnumerator Walk(Vector3 target,string label,bool sprint=false,float giveUp=40,Func<bool> until=null){
    d.Player.SmokeWalk=Vector2.zero;
    if(!NavMesh.SamplePosition(d.Scene.Walker.transform.position,out var a,2.5f,NavMesh.AllAreas)||!NavMesh.SamplePosition(target,out var b,2.5f,NavMesh.AllAreas)){Note("WALK no navmesh "+label);yield break;}
@@ -61,6 +64,7 @@ namespace ServiceGameV2 {
    for(int i=1;i<path.corners.Length;i++){var c=path.corners[i];bool last=i==path.corners.Length-1;
     while(true){var pos=d.Scene.Walker.transform.position;var to=c-pos;to.y=0;if(to.magnitude<(last?.25f:.45f))break;
      if(until!=null&&until()){d.Player.SmokeWalk=Vector2.zero;d.Player.SmokeSprint=false;Note("interrupted "+label);yield break;}
+     if(d.Busy&&!d.Player.InCar){d.Player.SmokeWalk=Vector2.zero;d.Player.SmokeSprint=false;yield return null;continue;} // V29: held (a glance, June) - the view is not ours
      if(Time.time>end){d.Player.SmokeWalk=Vector2.zero;var w=d.Scene.Walker;var hits=Physics.OverlapCapsule(pos+Vector3.up*.35f,pos+Vector3.up*1.5f,.32f,~0,QueryTriggerInteraction.Ignore).Where(x=>x!=w).Select(x=>x.name+"@"+x.gameObject.layer).ToArray();Note("WALK STUCK "+label+" at "+pos+" toward "+c+$" | blocked {d.InputBlocked} busy {d.Busy} incar {d.Player.InCar} walker enabled {w.enabled} grounded {w.isGrounded} speed {d.Player.HorizontalSpeed:F2} overlaps: "+string.Join(", ",hits));yield break;}
      float want=Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg;float yaw=Mathf.MoveTowardsAngle(Yaw,want,(sprint?260:150)*Time.deltaTime);
      d.Player.SmokeLook(yaw,Mathf.Lerp(Pitch,4,Time.deltaTime*3));float off=Mathf.Abs(Mathf.DeltaAngle(yaw,want));
@@ -159,6 +163,7 @@ namespace ServiceGameV2 {
    if(d.IsFriendly(p.Index)&&p.DoorPanel){float open=Time.time+8;while(d.Busy&&Time.time<open&&Quaternion.Angle(p.DoorPanel.localRotation,shut)<20)yield return null;if(d.Busy)yield return Look(face,.9f);}
    while(d.Busy&&Time.time<t)yield return null;yield return Wait(1.2f);}
   IEnumerator Deliver(ServiceProperty p){yield return Walk(p.TableApproach.position,"door to table "+p.Index);yield return Look(p.DeliveryPoint.position,1.2f);yield return Wait(1.2f);
+   {float hb=Time.time+8;while(d.Busy&&Time.time<hb)yield return null;} // V29: the glance at a paper holds you a moment
    if(d.NearbyDoor()!=p.Index)Note("table not reachable at "+p.Index);d.Attempt(p.Index,ServiceResult.LeftAtDoor);{float until=Time.time+4;while(d.Busy&&Time.time<until)yield return null;}yield return Wait(.4f);}
   // V22: with stamina the flight has no slack for standing still: glance back over the shoulder while running (Q)
   IEnumerator Glance(float after){float t=Time.time+after;while(Time.time<t&&d.Horror.Active)yield return null;if(!d.Horror.Active)yield break;var a=d.Horror.Agent;float dist=a?Vector3.Distance(a.transform.position,d.Scene.Walker.transform.position):-1;
@@ -170,7 +175,7 @@ namespace ServiceGameV2 {
    d.Player.EnterCar();yield return Wait(.4f);float t=Time.time+6;while(Time.time<t&&!d.Horror.Caught){d.Player.SmokeThrottle=-1;d.Player.SmokeSteering=.3f;yield return null;}d.Player.SmokeThrottle=0;d.Player.SmokeSteering=0;d.Player.SmokeBrake=true;yield return Wait(1.5f);d.Player.SmokeBrake=false;Note($"after flight: caught={d.Horror.Caught} active={d.Horror.Active} phase={d.Horror.Phase}");}
   IEnumerator Main(){
    yield return Wait(1.5f);var ui=d.transform.Find("Service interface");if(ui)ui.gameObject.SetActive(true);
-   ServiceDialogue.TourPacing=true;
+   ServiceDialogue.TourPacing=true;if(d.Story)d.Story.ResetRoute();
    var P=new Func<int,ServiceProperty>(i=>d.Property(i));
    // 00 (only on request): headlights on a straight stretch, from the driver's seat and from beside the car.
    if(only=="00"){d.BeginShift(0);Begin("00-headlights");yield return Wait(7f);d.PaperOpen=false;d.SetCursor();var line=RoadLine();int i=line.Count/3;var lane=Lane(line,false);
@@ -238,14 +243,19 @@ namespace ServiceGameV2 {
     if(d.Horror.Agent&&d.Horror.Active)yield return Look(d.Horror.Agent.transform.position+Vector3.up*1.4f,.5f);yield return Flee(p);yield return Wait(2f);End();}
    if(Want("09")){d.BeginShift(0);d.PaperOpen=false;NoCard();foreach(var e in d.Docket)e.Result=ServiceResult.Served;Begin("09-depot-report");var line=RoadLine();int dep=Nearest(line,new Vector3(-8,0,-5));var lane=Lane(line,true);int s0=Mathf.Clamp(Nearest(lane,line[Mathf.Min(dep+8,line.Count-1)]),0,lane.Count-1);
     var seg=new List<Vector3>();for(int i=s0;i<lane.Count&&seg.Count<12;i++)seg.Add(lane[i]);seg.Add(new Vector3(-8,0,-1));d.Player.TeleportCar(seg[0]+Vector3.up*.3f,Quaternion.LookRotation(Flat(seg[1]-seg[0])));yield return Wait(.5f);yield return Drive(seg,9,"into the depot");yield return Wait(1f);
-    if(d.CanFinish){d.TryFinishShift();Note("report filed");}else Note("cannot file the report here: "+d.Scene.Car.position);yield return Wait(11f);End();}
+    if(d.CanFinish){d.TryFinishShift();Note("report filed");}else Note("cannot file the report here: "+d.Scene.Car.position);{float tr=Time.time+50;while(Time.time<tr&&d.Timecard&&d.Timecard.CardUp)yield return null;}Note("recap: "+(d.Timecard?d.Timecard.LastRecap:""));yield return Wait(6f);End();}
+   // V29: a night started the way a player starts it - the card, the clipboard with his notes beside the docket read for
+   // a while, then put down: the depot line, then the hospital page
+   if(Want("23")){d.BeginShift(1);Begin("23-night-start-and-notes");yield return CardDone();Note("clipboard up: "+d.PaperOpen+", notes "+(d.HUD?d.HUD.NotesShown:-1));yield return Wait(8f);d.PaperOpen=false;d.SetCursor();Note("clipboard down");
+    {float tp=Time.time+30;while(Time.time<tp&&d.Scenes.LastPager!=ServiceScript.Pager1)yield return null;}Note("pager: "+(d.Scenes.LastPager==ServiceScript.Pager1));yield return Wait(10f);End();}
    // ---- NIGHT THREE: Vale, and an address that does not exist.
    if(Want("10")){d.BeginShift(2);d.PaperOpen=false;Begin("10-night3-vale-chase");yield return CardDone();var p=P(1);yield return ArriveAt(p,"Vale drive");yield return ExitCar();yield return ToDoor(p);yield return ReadNote(p);yield return Knock(p);
     // V28b: do what her note says - in, turn round, shut her door behind you; when it comes, the door bangs open and you run
     yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f),"into Vale's hall");yield return Look(p.OpeningCentre+Vector3.up*1.2f,.8f);
-    if(d.Life.DoorOpenDegrees(1)>25f&&d.NearbyLeaf()==1){d.ToggleDoor(1);yield return Wait(1.8f);}Note("Vale's door shut behind you: "+(d.Life.DoorOpenDegrees(1)<6f));
-    yield return Deliver(p);yield return Wait(.3f);{float tb=Time.time+3;while(Time.time<tb&&d.Life.DoorOpenDegrees(1)<25f)yield return null;}Note("chase "+d.Horror.Active+", her door "+(d.Life.DoorOpenDegrees(1)>25f?"banged open":"still shut"));
-    if(d.Horror.Agent&&d.Horror.Active)yield return Look(d.Horror.Agent.transform.position+Vector3.up*1.4f,.5f);yield return Flee(p);yield return Wait(2f);End();}
+    {float hb=Time.time+8;while(d.Busy&&Time.time<hb)yield return null;}if(d.Life.DoorOpenDegrees(1)>25f&&d.NearbyLeaf()==1){d.ToggleDoor(1);yield return Wait(1.8f);}Note("Vale's door shut behind you: "+(d.Life.DoorOpenDegrees(1)<6f));
+    // V29: it comes out of Mother's room upstairs at the slam - one look, and run (waiting for it is what gets you caught)
+    yield return Deliver(p);{float tb=Time.time+3;while(Time.time<tb&&!d.Horror.Active)yield return null;}Note("chase "+d.Horror.Active+", from Mother's room "+d.Horror.FromShutRoom+", her front door "+(d.Life.DoorOpenDegrees(1)>25f?"open":"shut"));
+    if(d.Horror.Agent&&d.Horror.Active)yield return Look(d.Horror.Agent.transform.position+Vector3.up*1.4f,.35f);yield return Flee(p);yield return Wait(2f);End();}
    if(Want("11")){d.BeginShift(2);NoCard();Begin("11-night3-the-parcel");yield return Wait(1f);d.PaperOpen=false;d.SetCursor();d.Docket.Find(e=>e.Property==1).Result=ServiceResult.Served;
     var late=LateLine();var line=RoadLine();var north=Lane(line,false);int n0=Mathf.Max(0,north.Count-10);var seg=north.Skip(n0).ToList();
     if(late.Count>4)seg.AddRange(Lane(late,false));var p=P(2);int cut=Nearest(seg,p.Gate.position);seg=seg.Take(cut+1).ToList();IntoDrive(seg,p,late.Count>4?late:line);
@@ -303,7 +313,7 @@ namespace ServiceGameV2 {
     yield return Walk(d.Scene.Car.position-d.Scene.Car.right*2.2f,"back to the car");d.Player.EnterCar();yield return Wait(1.5f);d.CorrellBranch=false;End();}
    // 18: the papers you can pick up and read, each on its night - and the thought after it
    if(Want("18")){Begin("18-the-papers-you-can-read");
-    foreach(var (night,key) in new[]{(0,"harrow-photo"),(1,"vale-letter"),(1,"morrow-bulletin"),(2,"vale-clipping")}){
+    foreach(var (night,key) in new[]{(0,"harrow-photo"),(1,"vale-letter"),(1,"morrow-bulletin"),(1,"harrow-sermon"),(2,"vale-clipping")}){
      d.BeginShift(night);d.PaperOpen=false;NoCard();if(night==2&&d.Scene.LateRoad)d.Scene.LateRoad.SetActive(true);yield return null;
      var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable — "+key);if(!t||!t.gameObject.activeInHierarchy){Note("no readable "+key);continue;}
      Vector3 stand=t.position;float best=99;for(int a=0;a<24;a++){var dv=Quaternion.Euler(0,a*15,0)*Vector3.forward;var q=t.position+dv*1.5f;if(UnityEngine.AI.NavMesh.SamplePosition(q,out var h,.7f,UnityEngine.AI.NavMesh.AllAreas)&&Mathf.Abs(h.position.y-t.position.y)<1.9f&&ServiceInteraction.Clear(h.position+Vector3.up*1.6f,t.position,t.parent,d.Scene.Walker.transform)){float dd=Vector3.Distance(h.position,q);if(dd<best){best=dd;stand=h.position;}}}
@@ -314,14 +324,14 @@ namespace ServiceGameV2 {
    // 19: night two at Vale's - shut her door behind you, papers down; three knocks on the OUTSIDE of it, and something on her walk
    if(Want("19")){ServiceScenes27.RulesInTests=true;d.BeginShift(1);d.PaperOpen=false;NoCard();foreach(var i in new[]{0,3})d.Docket.Find(e=>e.Property==i).Result=ServiceResult.Served;Begin("19-night2-vale-knocks-outside");var p=P(1);
     yield return ArriveAt(p,"Vale drive");yield return ExitCar();yield return ToDoor(p);yield return ReadNote(p);yield return Knock(p);
-    yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f),"into Vale's hall");d.Player.SmokeWalk=Vector2.zero;yield return Look(p.OpeningCentre+Vector3.up*1.2f,.8f);if(d.NearbyLeaf()==1)d.ToggleDoor(1);yield return Wait(1.4f);Note("shut her door: "+d.Life.DoorOpenDegrees(1).ToString("F0")+" deg open");
+    yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f),"into Vale's hall");d.Player.SmokeWalk=Vector2.zero;yield return Look(p.OpeningCentre+Vector3.up*1.2f,.8f);{float hb=Time.time+8;while(d.Busy&&Time.time<hb)yield return null;}yield return Look(p.OpeningCentre+Vector3.up*1.2f,.4f);if(d.NearbyLeaf()==1)d.ToggleDoor(1);yield return Wait(1.4f);Note("shut her door: "+d.Life.DoorOpenDegrees(1).ToString("F0")+" deg open");
     if(d.Scene.Flashlight)d.Scene.Flashlight.enabled=true;
     int outs=d.Scenes.ValeOutsides;yield return Deliver(p);yield return Wait(1f);
     yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+1.6f),"back down to her hall");d.Player.SmokeWalk=Vector2.zero;
     {var w=d.Scene.Walker.transform.position;Note($"in her hall: indoors {ServiceLife.Indoors(p,w)}, roof {ServiceLife.UnderRoof(w)}, {Vector3.Distance(w,p.Door.position):F1} m from the door, door {d.Life.DoorOpenDegrees(1):F0} deg, busy {d.Busy}, result {d.ResultAt(1)}, horror {d.Horror.Active}");}
     {float t=Time.time+12;while(Time.time<t&&d.Scenes.ValeOutsides==outs)yield return null;}Note("knocks on the outside: "+(d.Scenes.ValeOutsides>outs));
     yield return Look(p.OpeningCentre+Vector3.up*1.2f,.8f);yield return Wait(2.5f);
-    yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f),"to her door");d.Player.SmokeWalk=Vector2.zero;yield return Look(p.OpeningCentre+Vector3.up*1.2f,.4f);if(d.NearbyLeaf()==1)d.ToggleDoor(1);
+    yield return Walk(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f),"to her door");d.Player.SmokeWalk=Vector2.zero;yield return Look(p.OpeningCentre+Vector3.up*1.2f,.4f);{float hb=Time.time+8;while(d.Busy&&Time.time<hb)yield return null;}if(d.NearbyLeaf()==1)d.ToggleDoor(1);
     {float t=Time.time+9;bool seen=false;while(Time.time<t){d.Player.SmokeFace(p.OpeningCentre-p.Inward*5.5f+Vector3.up*1.4f);if(d.Scenes.OutsideShowing)seen=true;else if(seen)break;yield return null;}Note("on her walk: "+seen);}
     yield return Wait(3.5f);ServiceScenes27.RulesInTests=false;End();}
    // 20: night two at Bell's - read his page (don't come back), go out, come back in: it is on the stairs

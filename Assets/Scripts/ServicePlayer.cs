@@ -26,7 +26,7 @@ namespace ServiceGameV2
         public float SignedSpeed=>speed;
         float steer, acceleration, previousSpeed;
         Quaternion wheelRest;
-        public Vector2 SmokeWalk;
+        public Vector2 SmokeWalk;public Vector2 SmokeMouse; // V29: a test mouse, honoured like the real one (and locked out the same way)
         public bool SmokeSprint;
         public int SmokeLookBack;
         public bool SmokeCrouch, SmokeJump;
@@ -86,7 +86,7 @@ namespace ServiceGameV2
             if (IsStarting && !d.PaperOpen && Time.time >= startAt) { IsStarting = false; EngineRunning = true; d.Audio.Engine(true); }
             TickStamina(Time.deltaTime);
             if (d.InputBlocked || d.Scare && d.Scare.Playing) { HoldVehicle(); return; } // V27: the jumpscare owns the view
-            Vector2 look = Mouse.current == null || d.IsSmoke ? Vector2.zero : Mouse.current.delta.ReadValue();
+            Vector2 look = d.Focusing ? Vector2.zero : d.IsSmoke ? SmokeMouse : Mouse.current == null ? Vector2.zero : Mouse.current.delta.ReadValue();
             float backTarget=LookBackTarget;
             if(backTarget==0&&Mathf.Abs(lookBack)<5)yaw += look.x * Sensitivity;
             pitch = Mathf.Clamp(pitch - look.y * Sensitivity, InCar ? -35 : -65, InCar ? 48 : 70);
@@ -335,7 +335,7 @@ namespace ServiceGameV2
             if(InCar){var local=s.DriverSeat.InverseTransformDirection(offset);float ty=Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,tp=-Mathf.Atan2(local.y,new Vector2(local.x,local.z).magnitude)*Mathf.Rad2Deg-11;yaw=Mathf.LerpAngle(yaw,Mathf.Clamp(ty,-100,100),blend);pitch=Mathf.Lerp(pitch,Mathf.Clamp(tp,-35,48),blend);return;}
             float targetYaw=Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg;
             float targetPitch=-Mathf.Atan2(offset.y,new Vector2(offset.x,offset.z).magnitude)*Mathf.Rad2Deg;
-            yaw=Mathf.LerpAngle(yaw,targetYaw,blend);pitch=Mathf.Lerp(pitch,Mathf.Clamp(targetPitch,-50,50),blend);
+            yaw=Mathf.LerpAngle(yaw,targetYaw,blend);pitch=Mathf.Lerp(pitch,Mathf.Clamp(targetPitch,-65,70),blend); /* V29 (frame review): as far as the mouse can look - a paper right under you was out of reach at 50 */
             s.Walker.transform.rotation=Quaternion.Euler(0,yaw,0);s.View.transform.localRotation=Quaternion.Euler(pitch,0,0);
         }
         public void SmokeFace(Vector3 point)

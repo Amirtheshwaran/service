@@ -29,7 +29,10 @@ namespace ServiceGameV2 {
 
   // V28: full screen always at the monitor's own pixels; a window is the largest 16:9 that fits on the desktop
   static int WindowHeight(int w,int h){int wh=Mathf.Max(540,Mathf.FloorToInt(Mathf.Min(h-120,h*.82f)/36f)*36); /* V28b (audit): fits a 768-line laptop above the taskbar */if(wh*16/9>w*.95f)wh=Mathf.FloorToInt(w*.95f*9f/16f/36f)*36;return wh;}
-  public static void ApplyDisplay(FullScreenMode mode){int w=Display.main.systemWidth,h=Display.main.systemHeight;
+  // V29 ("first 2 lines not visible"): a mode change at start-up can blank the monitor for a couple of seconds (an
+  // exclusive full screen re-syncs) - the headphones card waits until the picture has settled
+  public static float SettleUntil;
+  public static void ApplyDisplay(FullScreenMode mode){SettleUntil=Time.realtimeSinceStartup+2.5f;int w=Display.main.systemWidth,h=Display.main.systemHeight;
    if(mode==FullScreenMode.Windowed){int wh=WindowHeight(w,h);Screen.SetResolution(wh*16/9,wh,mode);}
    else Screen.SetResolution(w,h,mode);Debug.Log($"SERVICE display -> {mode} at {(mode==FullScreenMode.Windowed?"a window":w+"x"+h)}");}
   public void Initialize(ServiceDirector director){

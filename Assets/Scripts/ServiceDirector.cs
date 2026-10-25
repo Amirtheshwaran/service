@@ -39,6 +39,8 @@ namespace ServiceGameV2
         public string ShiftTime => new[] { "9:48 PM", "10:21 PM", "11:57 PM" }[NightIndex];
         float shiftStartedAt = -99;
         public float ShiftCardTime => Time.unscaledTime - shiftStartedAt;
+        // V29: seconds of the night you have actually had control (the night-one intro alone is longer than the hints were up)
+        float controlTime;public float ControlTime=>controlTime;
         public bool Busy { get; private set; }
         public ServiceVehiclePresentation Vehicle {get;private set;}
         public ServiceLife Life {get;private set;}
@@ -61,6 +63,7 @@ namespace ServiceGameV2
         public bool CorrellBranch {get;set;} public bool AllowBranchInTests; public int CorrellTurns {get;private set;}
         public ServiceWalter Walter {get;private set;} public string EndingText {get;private set;}
         public ServiceJumpscare Scare {get;private set;} // V27
+        public ServiceStory29 Story {get;private set;} // V29: notes, recaps, who it was, June's music box
         public ServiceScenes27 Scenes {get;private set;} public ServiceAmbience27 Ambience {get;private set;} public ServiceGuideMarker27 Marker {get;private set;}
         public void Hold(bool on){Busy=on;}
         public void FinishWith(string text){EndingText=text;PlayerPrefs.Save();Busy=false;Phase=ServicePhase.Finished;SetCursor();}
@@ -72,6 +75,7 @@ namespace ServiceGameV2
         public bool IsSmoke { get; private set; }
         public bool IsTour { get; private set; }
         public bool IsChaos { get; private set; }
+        public bool Focusing => (Scenes && Scenes.Glancing) || (Blink && Blink.Focusing); // V29: a forced look the mouse cannot pull away from
         public bool InputBlocked => Phase != ServicePhase.Playing || PaperOpen || (Horror!=null&&(Horror.Caught||Horror.ForcedLook)) || (Timecard!=null&&Timecard.Blocking);
         public bool AllResolved => Docket.Count > 0 && Docket.TrueForAll(e => e.Result != ServiceResult.Pending);
         public bool CanFinish => (AllResolved || EndedEarly) && !Horror.Active && !Horror.Caught && Player.InCar && Player.Speed < .6f && ServiceInteraction.InDepot(Scene.Car.position, Scene.Depot.position);
@@ -144,11 +148,11 @@ namespace ServiceGameV2
             Vehicle=gameObject.AddComponent<ServiceVehiclePresentation>();Vehicle.Initialize(this);
             Life=gameObject.AddComponent<ServiceLife>();Life.Initialize(this);
             Scare=gameObject.AddComponent<ServiceJumpscare>();Scare.Initialize(this);
-            Scenes=gameObject.AddComponent<ServiceScenes27>();Scenes.Initialize(this);
+            Scenes=gameObject.AddComponent<ServiceScenes27>();Scenes.Initialize(this);Story=gameObject.AddComponent<ServiceStory29>();Story.Initialize(this);
             Ambience=gameObject.AddComponent<ServiceAmbience27>();Ambience.Initialize(this);Marker=gameObject.AddComponent<ServiceGuideMarker27>();Marker.Initialize(this);
             SetCursor();
             IsSmoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-serviceSmoke") >= 0;
-            IsChaos = !IsSmoke && Array.IndexOf(Environment.GetCommandLineArgs(), "-serviceChaos") >= 0;if(IsChaos)gameObject.AddComponent<ServiceV20Chaos>().Run(this);
+            IsChaos = !IsSmoke && Array.IndexOf(Environment.GetCommandLineArgs(), "-serviceChaos") >= 0;if(Story)Story.Reload();if(IsChaos)gameObject.AddComponent<ServiceV20Chaos>().Run(this);
             if(IsSmoke){if(Array.IndexOf(Environment.GetCommandLineArgs(),"-serviceSurvey")>=0)gameObject.AddComponent<ServiceV19Survey>().Run(this);else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-serviceTour")>=0){IsTour=true;gameObject.AddComponent<ServiceV19Tour>().Run(this);}else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-serviceV19")>=0)gameObject.AddComponent<ServiceV19Smoke>().Run(this);else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-serviceV16")>=0)gameObject.AddComponent<ServiceV16Smoke>().Run(this);else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-serviceVisual")>=0)gameObject.AddComponent<ServiceV15VisualSmoke>().Run(this);else gameObject.AddComponent<ServiceV5Smoke>().Run(this);}
         }
 
@@ -161,6 +165,7 @@ namespace ServiceGameV2
         void Update()
         {
             if (Scene == null || Player == null) return;
+            if (Phase == ServicePhase.Playing && !(Timecard && Timecard.Blocking) && !PaperOpen) controlTime += Time.unscaledDeltaTime; // V29 (review): only while the hints can be seen
             if (Pressed(Key.Escape))
             {
                 if(HUD&&HUD.Back())return;
@@ -296,6 +301,7 @@ namespace ServiceGameV2
             shiftStartedAt = IsSmoke && !IsTour ? -99 : Time.unscaledTime;
             // V21: the night opens on a typed time card (date, then the time) over black.
             if(Timecard){Timecard.Clear();if(!(IsSmoke&&!IsTour))Timecard.NightStart();}
+            controlTime=0;if(Story){Story.ResetForShift();Story.NightStart(NightIndex);}
             SetCursor();
         }
 
@@ -354,7 +360,7 @@ namespace ServiceGameV2
                 linger[i] += dt;
                 bool pending = Docket.Exists(e => e.Property == p.Index && e.Result == ServiceResult.Pending);
                 /* V28b (review): the arrival line waits for a line still up (the road vision on night three) instead of being lost - not once you are in, talking, or 12 s on */if (distance < 16 && !arrived[i] && pending) { if (nearSince[i] <= 0) nearSince[i] = Time.time; var line = p.Index==0&&CorrellBranch&&NightIndex>=1?ServiceScript.WalterArrivalBranch:ServiceScript.Arrival(p.Index, NightIndex); if (line == null || inside[i] || Time.time - nearSince[i] > 12f) arrived[i] = true; else if (string.IsNullOrEmpty(Notice) && !Busy && !(Dialogue && Dialogue.Active)) { arrived[i] = true; Say(line); } }
-                if (!inside[i] && pending && p.InteriorBounds.Contains(Scene.Walker.transform.position + Vector3.up * .3f) && Vector3.Dot(Scene.Walker.transform.position - p.Door.position, Outward(p)) < -0.8f && ServiceLife.UnderRoof(Scene.Walker.transform.position)) { inside[i] = true; var t = ServiceScript.For(p.Index); if (t != null && !string.IsNullOrEmpty(t.Inside)) Say(t.Inside); if (p.Index == 2) StartCoroutine(Later(7.5f, ServiceScript.ParcelInside)); }
+                if (!inside[i] && pending && p.InteriorBounds.Contains(Scene.Walker.transform.position + Vector3.up * .3f) && Vector3.Dot(Scene.Walker.transform.position - p.Door.position, Outward(p)) < -0.8f && ServiceLife.UnderRoof(Scene.Walker.transform.position)) { inside[i] = true; var t = ServiceScript.For(p.Index); if (t != null && !string.IsNullOrEmpty(t.Inside)) { if (string.IsNullOrEmpty(Notice) && !Busy) Say(t.Inside); else StartCoroutine(LaterWhenClear(0f, t.Inside)); } /* V29 (frame review): not over the glance's line */ if (p.Index == 2) StartCoroutine(LaterWhenClear(7.5f, ServiceScript.ParcelInside)); }
                 if (NightIndex > 0 && !stallArmed && !IsFriendly(p.Index) && !(p.Index == 4 && NightIndex == 1) && linger[i] > 24) { stallArmed = true; Player.IgnitionDelayPending = true; }
                 if (i == 0 && distance > 11 && Time.time > nextDog && !(Life && Life.DogBusy) && !(CorrellBranch && NightIndex >= 1)) // V25: no dog on the branch nights
                 {
@@ -413,7 +419,7 @@ namespace ServiceGameV2
         public const float TableReach=1.8f;
         // V28b (review): a paper you can read lies beside the delivery point (Vale's clipping on her desk, night three) - the one
         // you are aiming at more squarely wins, so E reads the clipping instead of leaving the papers and setting off the chase
-        public bool PaperBeatsDesk(int desk){if(!(Scenes&&Scenes.CanReadPage))return false;if(desk<0)return true;var c=Scene.View.transform;var dp=Property(desk).DeliveryPoint.position+Vector3.up*.09f;return Scenes.ReadAim>Vector3.Dot(c.forward,(dp-c.position).normalized);}
+        public bool PaperBeatsDesk(int desk){if(!(Scenes&&Scenes.CanReadPage))return false;if(desk<0)return true;if(Scenes.NearReadableRead)return false; /* V29: read once, the desk is E again */var c=Scene.View.transform;var dp=Property(desk).DeliveryPoint.position+Vector3.up*.09f;return Scenes.ReadAim>Vector3.Dot(c.forward,(dp-c.position).normalized);}
         // E on foot, away from the car: the note, the knock, the papers (or the paper you are aimed at), the door, the page, Rex, the mat
         public void UseOnFoot(){if(NearbyNotice()>=0)ReadNotice(NearbyNotice());else { int front=NearbyKnockDoor();if(front>=0)Attempt(front,ServiceResult.Served);else {int i=NearbyDoor();bool page=PaperBeatsDesk(i);if(i>=0&&!page)Attempt(i,ServiceResult.LeftAtDoor);else{int leaf=page||Scenes&&Scenes.CanReadPage?-1:NearbyLeaf();if(leaf>=0)ToggleDoor(leaf);else if(Scenes&&Scenes.CanReadPage)Scenes.ReadPage();else if(CanPetDog)StartCoroutine(PetDog());else if(CanWipeFeet)StartCoroutine(WipeFeet());}} }}
         public bool DepotIntroDone => depotIntroAt < 0;
@@ -564,7 +570,7 @@ namespace ServiceGameV2
             entry.Result=ServiceResult.Served;CorrellTurns++;
             if(!residents)residents=FindAnyObjectByType<ServiceResidents>();
             if(pick!=1){CorrellSpared++;var hands=Scene.View.GetComponentInChildren<ServiceHands>();if(hands)hands.Play("Give");if(hands&&hands.Visible)yield return new WaitForSeconds(hands.GiveLead);Audio.Paper();
-                if(residents)yield return residents.StepBack(p);if(Life)Life.OpenDoor(p,false);Audio.DoorAt(p.Door.position);Narrate(ServiceScript.WalterSpared);
+                if(residents)yield return residents.StepBack(p);if(Life)Life.OpenDoor(p,false);Audio.DoorAt(p.Door.position);Narrate(ServiceScript.WalterSpared);if(Story)Story.Survived(0);
                 yield return new WaitForSeconds(.7f);if(residents)residents.Answer(p,false);yield break;}
             if(Dialogue)yield return Dialogue.Run(ServiceScript.Resident(0),new[]{new ServiceDialogue.Step(ServiceScript.WalterTurnLine2),new ServiceDialogue.Step(ServiceScript.WalterTurnLine3)});
             if(Dread)Dread.Pulse(.7f);Say(ServiceScript.WalterRun);
@@ -592,6 +598,9 @@ namespace ServiceGameV2
         public void RetryProperty(int index){if(index>=0&&index<6)shutByPlayer[index]=false;var entry=Docket.Find(e=>e.Property==index);if(entry!=null)entry.Result=IsFriendly(index)?ServiceResult.Served:ServiceResult.Pending;if(Property(index).PostedPaper)Property(index).PostedPaper.SetActive(false);Busy=false;PaperOpen=MapOpen=false;accessGranted[index]=true;if(Life)Life.OpenDoor(Property(index),true);Player.IgnitionDelayPending=false;}
         public void RequestEarlyFinish() { if (Phase == ServicePhase.Playing) { EndedEarly = true; PaperOpen = false; Say(ServiceScript.RouteClosedEarly); SetCursor(); } }
         IEnumerator Later(float seconds, string line) { yield return new WaitForSeconds(seconds); if (Phase == ServicePhase.Playing && !Horror.Active) Say(line); }
+        // V29 (review): Route 9's second line waits for June (and any line up) instead of cutting her name off; dropped if never clear
+        IEnumerator LaterWhenClear(float seconds, string line) { yield return new WaitForSeconds(seconds); float w = 0; while (w < 15f && (Busy || (Blink && Blink.Running) || !string.IsNullOrEmpty(Notice))) { w += Time.deltaTime; yield return null; }
+            if (Phase == ServicePhase.Playing && !Horror.Active && !Busy && string.IsNullOrEmpty(Notice)) Say(line); }
         public bool TryFinishShift()
         {
             if (!CanFinish || Busy) return false;
@@ -612,16 +621,16 @@ namespace ServiceGameV2
         public int ReachedNight=>Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"reached",0),0,2);
         void Reach(int night){if(night>ReachedNight){PlayerPrefs.SetInt(SavePrefix+"reached",night);PlayerPrefs.Save();}}
         // V27 CHAPTERS: start any night already reached, fresh (the route's own save is left as it is)
-        public void StartChapter(int night){EndingText=null;CorrellBranch=false;Array.Clear(lastResults,0,lastResults.Length);BeginShift(Mathf.Clamp(night,0,ReachedNight));}
-        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(NightIndex<2){PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
-        public void ContinueRoute(){EndingText=null;CorrellBranch=PlayerPrefs.GetInt(SavePrefix+"correll",0)==1;for(int i=0;i<6;i++)lastResults[i]=(ServiceResult)PlayerPrefs.GetInt(SavePrefix+"result"+i,0);BeginShift(Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"night",0),0,2));}
-        public void NewRoute(){EndingText=null;CorrellBranch=false;PlayerPrefs.DeleteKey(SavePrefix+"correll");PlayerPrefs.DeleteKey(SavePrefix+"night");Array.Clear(lastResults,0,lastResults.Length);PlayerPrefs.Save();BeginShift(0);}
+        public void StartChapter(int night){EndingText=null;CorrellBranch=false;if(Story)Story.BeginChapter();Array.Clear(lastResults,0,lastResults.Length);BeginShift(Mathf.Clamp(night,0,ReachedNight));}
+        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(NightIndex<2){if(Story)Story.Commit();PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
+        public void ContinueRoute(){EndingText=null;if(Story)Story.ContinueRoute();CorrellBranch=PlayerPrefs.GetInt(SavePrefix+"correll",0)==1;for(int i=0;i<6;i++)lastResults[i]=(ServiceResult)PlayerPrefs.GetInt(SavePrefix+"result"+i,0);BeginShift(Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"night",0),0,2));}
+        public void NewRoute(){EndingText=null;CorrellBranch=false;if(Story)Story.ResetRoute();PlayerPrefs.DeleteKey(SavePrefix+"correll");PlayerPrefs.DeleteKey(SavePrefix+"night");Array.Clear(lastResults,0,lastResults.Length);PlayerPrefs.Save();BeginShift(0);}
         public void SaveOptions(){if(IsSmoke||IsChaos)return;PlayerPrefs.SetFloat("SERVICE.volume",Audio.Volume);PlayerPrefs.SetFloat("SERVICE.music",Audio.MusicVolume);PlayerPrefs.SetFloat("SERVICE.sensitivity",Player.Sensitivity);PlayerPrefs.SetFloat("SERVICE.motion",Player.CameraMotion);PlayerPrefs.SetFloat("SERVICE.blur",Player.MotionBlurAmount);if(Storm)Storm.Save();PlayerPrefs.Save();}
         void OnApplicationFocus(bool focused){if(IsChaos)return;if(!focused&&!IsSmoke&&Phase==ServicePhase.Playing)Pause();}
         public void Pause() { if (Phase != ServicePhase.Playing) return; Phase = ServicePhase.Paused; Time.timeScale = 0; SetCursor(); }
         public int ResumedFrame = -1;
         public void Resume() { if (Phase != ServicePhase.Paused) return; Phase = ServicePhase.Playing; Time.timeScale = 1; ResumedFrame = Time.frameCount; SetCursor(); }
-        public void Title() { StopAllCoroutines(); Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.StopEngine(); Horror.ResetEncounter(); SetCursor(); }
+        public void Title() { StopAllCoroutines(); Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.StopEngine(); Horror.ResetEncounter(); SetCursor(); }
         public void SetCursor() { bool locked = Phase == ServicePhase.Playing && !PaperOpen && !IsSmoke; Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !locked; }
         void OnDestroy() { if(Audio&&Player)SaveOptions();AudioListener.pause=false;Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }

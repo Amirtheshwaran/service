@@ -28,20 +28,20 @@ namespace ServiceGameV2 {
   Button Action(Rect r,string caption,System.Action action,bool prominent=false,Transform parent=null){var t=Area(caption,r,parent);var image=t.gameObject.AddComponent<Image>();image.color=Color.clear;var b=t.gameObject.AddComponent<Button>();var text=Label(new Rect(0,0,r.width,r.height),caption,prominent?27:20,null,t);b.targetGraphic=text;var colors=b.colors;colors.normalColor=white;colors.highlightedColor=Color.white;colors.selectedColor=new Color(1,.8f,.53f);colors.pressedColor=accent;colors.fadeDuration=.13f;b.colors=colors;b.onClick.AddListener(()=>{action();last="";});if(!firstButton)firstButton=b;return b;}
   void Rule(float x,float y,float w,Color? color=null){Block(new Rect(x,y,w,1),color??new Color(.23f,.29f,.28f));}
   void Line(Vector2 a,Vector2 b,float width,Color color){var t=Block(new Rect(a.x,a.y,Vector2.Distance(a,b),width),color).rectTransform;t.pivot=new Vector2(0,.5f);t.localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(b.y-a.y,b.x-a.x)*Mathf.Rad2Deg);}
-  string Context(){if(d.Busy||d.Horror.Caught)return "";if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":"E   Leave vehicle     /     Space   Ignition"):"";
+  string Context(){if(d.Busy||d.Horror.Caught||(d.Scenes&&d.Scenes.FinaleRunning))return ""; /* V29 (frame review): no "Close the door" over her face in the finale */if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":"E   Leave vehicle     /     Space   Ignition"):"";
    noteTarget=-1;
    if(d.CanEnterCar)return "E   Enter vehicle";
    if(d.NoteOpen>=0)return "E   Stop reading";
    noteTarget=d.NearbyNotice();if(noteTarget>=0)return "E   Read the note";
    int front=d.NearbyKnockDoor();if(front>=0)return "E   Knock     /     U   No service";
-   {int desk=d.NearbyDoor();bool page=d.PaperBeatsDesk(desk);if(desk>=0&&!page)return "E / R   Leave the notice";if(page)return d.Scenes.ReadPrompt;} // V28b: the paper you are aiming at beats the desk and the door beside it
+   {int desk=d.NearbyDoor();bool page=d.PaperBeatsDesk(desk);if(desk>=0&&!page)return "E / R   Leave the notice";if(page)return desk>=0?d.Scenes.ReadPrompt+"      R   Leave the notice":d.Scenes.ReadPrompt;} // V29 (frame review): Harrow's sermon lies where the papers go - R was hidden // V28b: the paper you are aiming at beats the desk and the door beside it
    int leaf=d.NearbyLeaf();if(leaf>=0)return d.Life.DoorOpenDegrees(leaf)>25?"E   Close the door":"E   Open the door";
    if(d.CanPetDog)return "E   Pet Rex";
    if(d.CanWipeFeet)return "E   Wipe your feet";
    if(d.Scenes&&d.Scenes.CanReadPage)return d.Scenes.ReadPrompt;
    return "";
   }
-  void LateUpdate(){if(!d||!canvas)return;bool intro=d.Phase==ServicePhase.Title&&d.Presentation&&d.Presentation.IntroVisible;string context=Context();bool card=ShiftCard;string state=card+"|"+(d.Horror.Active?d.Horror.Instruction+d.Horror.Headline:"")+"|"+d.Phase+"|"+d.PaperOpen+"|"+d.MapOpen+"|"+options+"|"+confirmNew+"|"+intro+"|"+d.Notice+"|"+d.Horror.Phase+"|"+context+"|"+d.NightIndex+"|"+(d.Vehicle?d.Vehicle.RadioOn+"/"+d.Vehicle.Station:"")+"|"+string.Join(",",d.Docket.Select(e=>(int)e.Result))+"|"+(d.Dialogue?d.Dialogue.StateKey:"")+"|"+d.NoteOpen+"|"+(d.Guide?d.Guide.Objective+d.Guide.Direction:"")+"|"+(d.Player.InCar&&d.NightIndex==0&&d.ShiftCardTime<28)+"|"+(d.Scenes&&d.Scenes.PageOpen);
+  void LateUpdate(){if(!d||!canvas)return;bool intro=d.Phase==ServicePhase.Title&&d.Presentation&&d.Presentation.IntroVisible;string context=Context();bool card=ShiftCard;string state=card+"|"+(d.Horror.Active?d.Horror.Instruction+d.Horror.Headline:"")+"|"+d.Phase+"|"+d.PaperOpen+"|"+d.MapOpen+"|"+options+"|"+confirmNew+"|"+intro+"|"+d.Notice+"|"+d.Horror.Phase+"|"+context+"|"+d.NightIndex+"|"+(d.Vehicle?d.Vehicle.RadioOn+"/"+d.Vehicle.Station:"")+"|"+string.Join(",",d.Docket.Select(e=>(int)e.Result))+"|"+(d.Dialogue?d.Dialogue.StateKey:"")+"|"+d.NoteOpen+"|"+(d.Guide?d.Guide.Objective+d.Guide.Direction:"")+"|"+(d.Player.InCar&&d.NightIndex==0&&d.ControlTime<28)+"|"+(d.Scenes&&d.Scenes.PageOpen)+"|"+(d.Story?d.Story.Toast+"/"+d.Story.Known.Count:"")+"|"+(d.Timecard&&d.Timecard.CardUp)+"|"+(d.Scare&&d.Scare.Playing)+"|"+(d.Scenes&&d.Scenes.FinaleRunning);
    if(last!=state){last=state;Rebuild(intro,context,card);}
    if(card&&cardShade){float t=d.ShiftCardTime;cardShade.color=new Color(0,0,0,1-Mathf.SmoothStep(0,1,(t-3.1f)/1.5f));cardWords.alpha=Mathf.SmoothStep(0,1,t/.9f)*(1-Mathf.SmoothStep(0,1,(t-2.5f)/.9f));}
    if(intro&&introShade){introShade.color=new Color(0,0,0,d.Presentation.IntroBackgroundAlpha);introWords.alpha=d.Presentation.IntroTextAlpha;}
@@ -81,7 +81,7 @@ namespace ServiceGameV2 {
   bool ShiftCard=>false;
   void Rebuild(bool intro,string context,bool card){if(root){root.gameObject.SetActive(false);Destroy(root.gameObject);}firstButton=null;carPin=carHeading=null;noteMark=null;promptPlate=null;promptLabel=null;NoteTranscript="";introShade=contactShade=cardShade=null;cardWords=null;MapPins=MapSegments=0;root=Area("Screen",new Rect(0,0,1280,720),canvas.transform);root.anchorMin=root.anchorMax=root.pivot=new Vector2(.5f,.5f);root.anchoredPosition=Vector2.zero;
    if(intro){introShade=Block(new Rect(-1000,-1000,3280,2720),Color.black);var words=Area("Headphones",new Rect(0,0,1280,720));introWords=words.gameObject.AddComponent<CanvasGroup>();Label(new Rect(0,290,1280,52),"Headphones recommended",30,null,words).alignment=TextAnchor.MiddleCenter;Label(new Rect(0,348,1280,35),"For directional sound, use headphones.",18,muted,words).alignment=TextAnchor.MiddleCenter;Label(new Rect(0,636,1280,30),"Press any key to continue",15,muted,words).alignment=TextAnchor.MiddleCenter;return;}
-   if(d.Phase==ServicePhase.Title){if(!menus)Title();}else if(d.Phase==ServicePhase.Paused){if(!menus)Pause();}else if(d.Phase==ServicePhase.Finished)Epilogue();else if(d.Phase==ServicePhase.Report)Report();else if(d.PaperOpen)Documents();else Playing(context);
+   if(d.Phase==ServicePhase.Title){if(!menus)Title();}else if(d.Phase==ServicePhase.Paused){if(!menus)Pause();}else if(d.Phase==ServicePhase.Finished)Epilogue();else if(d.Phase==ServicePhase.Report){if(!(d.Timecard&&d.Timecard.CardUp))Report();} /* V29 (frame review): not flashed up before the card's black */else if(d.PaperOpen)Documents();else if(!(d.Scare&&d.Scare.Playing))Playing(context); /* V29 (frame review): the HUD stayed up over the jumpscare */
    if(card)ShiftTitle();
    if(firstButton&&EventSystem.current)EventSystem.current.SetSelectedGameObject(firstButton.gameObject);
   }
@@ -130,8 +130,31 @@ namespace ServiceGameV2 {
     else if(current){var mark=Label(new Rect(344,y-2,24,30),"▶",18,stamp,null,true);mark.alignment=TextAnchor.MiddleCenter;}
     Block(new Rect(366,y+80,548,1),new Color(.62f,.68f,.78f));}
    var foot=Label(new Rect(366,640,548,40),d.AllResolved?"All visits recorded. Back to the depot.":"E  knock     R  leave the papers     U  unable to serve",13,faded,null,true);
+   Notes();
    Action(new Rect(40,600,260,36),"CLOSE  (TAB)",()=>{d.PaperOpen=false;d.SetCursor();});Action(new Rect(40,646,260,36),"END THE ROUTE EARLY",()=>d.RequestEarlyFinish());
   }
+  // V29: what he knows so far, in his hand, on a card beside the docket - written in as he learns it
+  public int NotesShown {get;private set;} Text notesBody,notesEarlier;public int NotesOnRight {get;private set;}
+  public bool NotesFit=>FitsAtMin(notesBody)&&(!notesEarlier||FitsAtMin(notesEarlier));
+  // V29 (review): does every word fit its box at the smallest size best fit may use (the visible-character count could not tell)
+  public static bool FitsAtMin(Text t){if(!t||string.IsNullOrEmpty(t.text))return false;var r=t.rectTransform.rect;var gs=t.GetGenerationSettings(new Vector2(r.width,0));gs.resizeTextForBestFit=false;
+   gs.fontSize=t.resizeTextForBestFit?t.resizeTextMinSize:t.fontSize;gs.verticalOverflow=VerticalWrapMode.Overflow;float h=new TextGenerator().GetPreferredHeight(t.text,gs)/Mathf.Max(.01f,t.pixelsPerUnit);return h<=r.height+.5f;}
+  public int NotesFontSize=>notesBody?Mathf.RoundToInt(notesBody.cachedTextGenerator.fontSizeUsedForBestFit/Mathf.Max(.01f,notesBody.pixelsPerUnit)):0; // in layout units
+  public string NotesRightText=>notesBody?notesBody.text:"";public string NotesEarlierText=>notesEarlier?notesEarlier.text:"";
+  // V29 (review): sixteen notes did not fit one card - night three's were cut off, at an unreadable size. The newest go at
+  // the top of the card beside the docket, at a size you can read; the older ones go on a second card left of the clipboard
+  void Notes(){if(!d.Story)return;var lines=d.Story.Lines.Reverse().Select(l=>"- "+l).ToList();NotesShown=lines.Count;notesEarlier=null;NotesOnRight=0;if(lines.Count==0)return;
+   var ink=new Color(.14f,.15f,.2f);var hand=Resources.Load<Font>("Fonts/Notes/Kalam-Regular");
+   var card=Block(new Rect(976,40,286,640),new Color(.86f,.83f,.74f));card.rectTransform.localRotation=Quaternion.Euler(0,0,-1.2f);
+   var title=Label(new Rect(18,14,250,26),ServiceScript.NotesTitle,15,new Color(.42f,.12f,.1f),card.transform,true);title.fontStyle=FontStyle.Bold;
+   Block(new Rect(18,42,250,1.5f),new Color(.42f,.12f,.1f,.7f),card.transform);
+   var body=NotesText(new Rect(18,52,252,572),card.transform,hand,ink);notesBody=body;
+   int n=0;while(n<lines.Count){body.text=string.Join("\n\n",lines.Take(n+1));if(!FitsAtMin(body))break;n++;}n=Mathf.Max(1,n);NotesOnRight=n;body.text=string.Join("\n\n",lines.Take(n));
+   if(n<lines.Count){var left=Block(new Rect(34,40,270,548),new Color(.84f,.81f,.72f));left.rectTransform.localRotation=Quaternion.Euler(0,0,.9f);
+    var more=Label(new Rect(16,12,240,22),ServiceScript.NotesEarlier,13,new Color(.42f,.12f,.1f),left.transform,true);more.fontStyle=FontStyle.Bold;Block(new Rect(16,36,238,1.5f),new Color(.42f,.12f,.1f,.6f),left.transform);
+    notesEarlier=NotesText(new Rect(16,44,240,492),left.transform,hand,ink);notesEarlier.text=string.Join("\n\n",lines.Skip(n));if(!FitsAtMin(notesEarlier))notesEarlier.resizeTextMinSize=10;}} // the older notes may go a little smaller rather than be cut
+  Text NotesText(Rect r,Transform parent,Font hand,Color ink){var t=Label(r,"",15,ink,parent);if(hand)t.font=hand;t.alignment=TextAnchor.UpperLeft;t.lineSpacing=.95f;t.horizontalOverflow=HorizontalWrapMode.Wrap;
+   t.verticalOverflow=VerticalWrapMode.Truncate;t.resizeTextForBestFit=true;t.resizeTextMinSize=12;t.resizeTextMaxSize=15;return t;}
   void Footer(string text){Label(new Rect(66,590,1110,28),text,17,muted);Rule(64,627,1152);}
   void Map(){
    mapPanel=new Rect(89,190,530,378);var road=ServiceRouteMap.Road(d.Scene);var points=road.Concat(d.Docket.Select(e=>d.Property(e.Property).Door.position)).Append(d.Scene.Depot.position);worldBounds=ServiceRouteMap.Bounds(points);
@@ -159,9 +182,11 @@ namespace ServiceGameV2 {
    if(talking){var dl=d.Dialogue;bool you=dl.Speaker=="You";Label(new Rect(205,552,870,26),dl.Speaker.ToUpperInvariant(),15,you?youName:accent).alignment=TextAnchor.MiddleCenter;var said=Shade(Label(new Rect(185,578,910,64),dl.Line,21));said.alignment=TextAnchor.MiddleCenter;if(you)said.color=youLine;
     if(dl.Choices.Length==0&&dl.Line.Length>0)Label(new Rect(930,640,160,20),"E   NEXT",11,new Color(muted.r,muted.g,muted.b,.55f+.25f*Mathf.PingPong(Time.unscaledTime*.8f,1f))).alignment=TextAnchor.MiddleRight;
     if(dl.Choices.Length>0){Block(new Rect(360,412,560,dl.Choices.Length*38+22),new Color(0,0,0,.62f));for(int i=0;i<dl.Choices.Length;i++)Label(new Rect(384,423+i*38,520,34),(i+1)+"    "+dl.Choices[i],18);}
-    return;}if(d.Player.InCar){bool hints=d.NightIndex==0&&d.ShiftCardTime<28;if(hints)Label(new Rect(724,25,512,28),"TAB  CLIPBOARD      V  RADIO      B  TUNE",13,muted).alignment=TextAnchor.MiddleRight;if(d.Vehicle&&d.Vehicle.RadioOn)Label(new Rect(724,hints?55:25,512,27),d.Vehicle.StationName,15,accent).alignment=TextAnchor.MiddleRight;}
+    return;}if(d.Player.InCar){bool hints=d.NightIndex==0&&d.ControlTime<28;if(hints)Label(new Rect(724,25,512,28),"TAB  CLIPBOARD      V  RADIO      B  TUNE",13,muted).alignment=TextAnchor.MiddleRight;if(d.Vehicle&&d.Vehicle.RadioOn)Label(new Rect(724,hints?55:25,512,27),d.Vehicle.StationName,15,accent).alignment=TextAnchor.MiddleRight;}
+   // V29: something new went into his notes - say so, top right, for a few seconds (Tab opens them)
+   if(d.Story&&d.Story.Toast&&!d.Horror.Active&&!d.Horror.Caught)Label(new Rect(724,d.Player.InCar?88:28,512,24),d.Player.InCar?ServiceScript.NotesUpdated:ServiceScript.NotesUpdatedFoot,14,accent).alignment=TextAnchor.MiddleRight;
    // V20 objective (top left, Fears to Fathom style): the next address and where it lies from here.
-   if(!d.Horror.Active&&d.Guide&&d.Guide.Objective.Length>0&&d.NoteOpen<0&&!d.Horror.Caught){Label(new Rect(44,28,760,26),d.Guide.Objective,15,new Color(.93f,.93f,.89f,.86f));if(d.Guide.Direction.Length>0){bool turn=d.Guide.Direction.Contains("BEHIND")||d.Guide.Direction.StartsWith("TURN");Label(new Rect(44,55,760,26),d.Guide.Direction,turn?16:13,turn?new Color(.93f,.80f,.55f,.96f):accent);}}
+   if(!d.Horror.Active&&d.Guide&&d.Guide.Objective.Length>0&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Scenes&&d.Scenes.FinaleRunning)){Label(new Rect(44,28,760,26),d.Guide.Objective,15,new Color(.93f,.93f,.89f,.86f));if(d.Guide.Direction.Length>0){bool turn=d.Guide.Direction.Contains("BEHIND")||d.Guide.Direction.StartsWith("TURN");Label(new Rect(44,55,760,26),d.Guide.Direction,turn?16:13,turn?new Color(.93f,.80f,.55f,.96f):accent);}}
    if(d.Horror.Active){
     if(!string.IsNullOrEmpty(d.Horror.Headline)){Label(new Rect(44,34,500,26),d.Horror.Headline.ToUpperInvariant(),15,accent);Rule(44,62,40,accent);}
     var line=Shade(Label(new Rect(205,568,870,78),string.IsNullOrEmpty(d.Notice)?d.Horror.Instruction:d.Notice,21));line.alignment=TextAnchor.MiddleCenter;line.fontStyle=FontStyle.Italic;
@@ -234,7 +259,7 @@ namespace ServiceGameV2 {
    var typed=Shade(Label(new Rect(180,584,920,80),NoteTranscript,17,white,null,true));typed.alignment=TextAnchor.UpperCenter;typed.resizeTextForBestFit=true;typed.resizeTextMinSize=12;typed.resizeTextMaxSize=17;typed.lineSpacing=1.05f;
    Label(new Rect(340,676,600,24),"E   Stop reading",15,muted).alignment=TextAnchor.MiddleCenter;
   }
-  void Report(){Shade(.96f);Label(new Rect(95,69,900,65),"Return of service",42);Label(new Rect(98,148,900,35),d.Date.ToLowerInvariant()+"  /  "+(d.EndedEarly?"Route closed early":"Route filed"),19,muted);Rule(95,211,1090);for(int i=0;i<d.Docket.Count;i++){var e=d.Docket[i];Label(new Rect(98,244+i*56,700,40),e.Address,22);Label(new Rect(858,244+i*56,330,40),Status(e.Result),18,e.Result==ServiceResult.Pending?muted:accent);}Rule(95,550,1090);Label(new Rect(98,572,700,32),"Trip recorded   "+d.TripMiles.ToString("0.0")+" mi",17,muted);Action(new Rect(98,631,600,40),d.NightIndex<2?"Continue to the next shift":"Go home",()=>d.NextShift());}
+  void Report(){Shade(.96f);Label(new Rect(95,69,900,65),"Return of service",42);Label(new Rect(98,148,900,35),d.Date.ToUpperInvariant()+"  /  "+(d.EndedEarly?"Route closed early":"Route filed"),19,muted);Rule(95,211,1090);for(int i=0;i<d.Docket.Count;i++){var e=d.Docket[i];Label(new Rect(98,244+i*56,700,40),e.Address,22);Label(new Rect(858,244+i*56,330,40),Status(e.Result),18,e.Result==ServiceResult.Pending?muted:accent);}Rule(95,550,1090);Label(new Rect(98,572,700,32),"Trip recorded   "+d.TripMiles.ToString("0.0")+" mi",17,muted);if(!(d.Timecard&&d.Timecard.CardUp))Action(new Rect(98,631,600,40),d.NightIndex<2?"Continue to the next shift":"Go home",()=>d.NextShift());} // V29 (review): not under the depot card and its recap (Enter or a click skipped both)
   public static string Status(ServiceResult result)=>result==ServiceResult.Served?"Served directly":result==ServiceResult.LeftAtDoor?"Notice left":result==ServiceResult.Unable?"Unable to serve":"Pending";
  }
 }

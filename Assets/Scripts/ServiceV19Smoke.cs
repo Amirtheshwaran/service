@@ -34,6 +34,7 @@ namespace ServiceGameV2 {
    if(Environment.GetCommandLineArgs().Contains("-smokeV26Only")){yield return V26();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-smokeV27Only")){yield return V27();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-smokeV28Only")){yield return V28();yield break;}
+   if(Environment.GetCommandLineArgs().Contains("-smokeV29Only")){yield return V29();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-propDiff")){yield return PropDiff28();yield break;}
    // Story and cast: monsters only.
    Require(d.Scene.GetComponentsInChildren<Transform>(true).All(t=>!t.name.Contains("stalker")&&!t.name.Contains("Depot worker")),"No human stalker or depot worker in the county");
@@ -92,7 +93,7 @@ namespace ServiceGameV2 {
    var po=Outward(parcel);d.Player.SmokePlaceWalker(parcel.Gate.position);yield return new WaitForSeconds(.3f);yield return Walk(parcel.Door.position+po*1.4f,"parcel drive");
    if(parcel.NoticePoint){yield return Face(parcel.NoticePoint.position);Require(d.NearbyNotice()==2,"Parcel note readable");d.ReadNotice(2);yield return null;yield return Shot("2-note");d.CloseNote();}
    yield return Face(parcel.KnockPoint.position);d.Attempt(2,ServiceResult.Served);float t2=Time.time+15;while(d.Busy&&Time.time<t2)yield return null;yield return new WaitForSeconds(.5f);Require(d.AccessGranted(2),"Parcel door opens");
-   d.Player.SmokePlaceWalker(parcel.Door.position+po*1.0f);yield return new WaitForSeconds(.3f);yield return Walk(parcel.TableApproach.position,"door to table 2");yield return Face(parcel.DeliveryPoint.position);yield return Shot("2-table");Soft(d.NearbyDoor()==2,"Parcel table reachable");
+   ServiceBlink.QuietInTests=true;d.Player.SmokePlaceWalker(parcel.Door.position+po*1.0f);yield return new WaitForSeconds(.3f);yield return Walk(parcel.TableApproach.position,"door to table 2");yield return Face(parcel.DeliveryPoint.position);yield return Shot("2-table");Soft(d.NearbyDoor()==2,"Parcel table reachable");ServiceBlink.QuietInTests=false; // June by the bed has her own test (V29)
    yield return V21();
    yield return V22();
    yield return V23();
@@ -100,6 +101,7 @@ namespace ServiceGameV2 {
    yield return V26();
    yield return V27();
    yield return V28();
+   yield return V29();
   }
   // ---- V22: the playtest round.
   // V28b: down the drive the way a person runs it (its own points back to the gate), then to the car
@@ -332,8 +334,8 @@ namespace ServiceGameV2 {
    // -- the hospital pages you at the start of the night
    {d.BeginShift(0);d.PaperOpen=false;yield return null;yield return WaitFor(()=>d.Scenes.LastPager==ServiceScript.Pager0,16f);Require(d.Scenes.LastPager==ServiceScript.Pager0,"Night one: St. Brigid's pages you about Sofia");}
    // -- the last house: the page, the dark, her - and the jumpscare, then the ending
-   {d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(2);int fin=d.Scenes.Finales,plays=d.Scare.Plays;
-    yield return Knock26(p);if(d.Life)d.Life.OpenDoor(p,true);yield return Leave26(p);
+   {ServiceBlink.QuietInTests=true;d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(2);int fin=d.Scenes.Finales,plays=d.Scare.Plays; // V29: June has her own tests
+    yield return Knock26(p);if(d.Life)d.Life.OpenDoor(p,true);yield return Leave26(p);ServiceBlink.QuietInTests=false;
     yield return WaitFor(()=>d.Scare.Plays>plays,45f);yield return new WaitForSeconds(.2f);yield return Shot("v27-finale-jumpscare");
     Require(d.Scenes.Finales==fin+1&&d.Scare.Plays==plays+1&&d.Scenes.LastPager.Contains("passed away")&&d.Scenes.Summons>=1,"1 County Route 9: the summons, the last page, the dark, and the jumpscare");
     yield return WaitFor(()=>d.Phase==ServicePhase.Finished,12f);yield return new WaitForSeconds(1f);yield return Shot("v27-ending");
@@ -391,6 +393,141 @@ namespace ServiceGameV2 {
   bool shotScare;
   // ---------------------------------------------------------------- V28 (a friend's playtest and story notes)
   IEnumerator FaceAt(Vector3 at,float secs=.6f){float t=Time.time+secs;while(Time.time<t){d.Player.SmokeFace(at);yield return null;}}
+
+  // ---- V29: the story made plain (notes, recaps, the glance at each paper, who it was, June), night three harder, the
+  //      night-one hints and a night started the way a player starts it
+  static bool ReportButton()=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Any(b=>b.gameObject.activeInHierarchy&&b.name=="Continue to the next shift");
+  static bool HudHas(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text.Contains(s));
+  static bool HudText(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text==s);
+  IEnumerator V29(){
+   var st=d.Story;Require(st!=null,"V29: the story notes are installed");
+   // -- notes: a new route starts with only the route and Sofia; a paper read goes in (and the 'notes updated' line shows)
+   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;yield return null;bool fresh=st.Knows("route")&&st.Knows("sofia")&&st.Known.Count==2;
+    bool added=st.Unlock("photo");bool toast=st.Toast;bool again=!st.Unlock("photo");yield return null;yield return null;bool carLabel=d.Player.InCar&&HudText(ServiceScript.NotesUpdated);
+    d.PaperOpen=true;yield return null;yield return null;int shown=d.HUD?d.HUD.NotesShown:-1;yield return Shot("v29-notes-clipboard");d.PaperOpen=false;
+    Require(carLabel,"In the car the notes line reads NOTES UPDATED  ·  TAB");
+    Require(fresh&&added&&toast&&again&&shown==3,"Notes: a new route knows only the route and Sofia; a paper read goes in once, the 'notes updated' line shows, and the clipboard shows all three (shown "+shown+")");}
+   // -- a later night starts knowing what the earlier nights' recaps said (a continued route or a chapter)
+   {st.ResetRoute();d.BeginShift(2);d.PaperOpen=false;yield return null;var need=new[]{"route","sofia","photo","taps","cellar","devil","gate","people","june","home"};var miss=need.Where(k=>!st.Knows(k)).ToArray();
+    Require(miss.Length==0,"Notes: night three starts knowing nights one and two ("+(miss.Length==0?"all there":"missing "+string.Join(",",miss))+")");}
+   // -- the depot recap after night one (typed on black) puts its facts in the notes
+   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;foreach(var entry in d.Docket)entry.Result=ServiceResult.Served;d.Player.TeleportCar(new Vector3(-10,.08f,0),Quaternion.identity);d.Player.EnterCar();d.Player.StopEngine();yield return null;
+    ServiceTimecard.RecapInTests=true;var tc=d.Timecard;int r0=tc.Recaps;bool filed=d.TryFinishShift();yield return new WaitForSeconds(4f);yield return Shot("v29-recap");bool hidden=!ReportButton();
+    yield return WaitFor(()=>!tc.CardUp,60f);ServiceTimecard.RecapInTests=false;yield return null;yield return null;bool after=ReportButton();
+    Require(filed&&tc.Recaps==r0+1&&tc.LastRecap.Contains("scratched out")&&tc.LastRecap.Contains("a girl at the desk")&&st.Knows("photo")&&st.Knows("taps")&&!tc.CardUp,"Night one ends with the recap at the depot - the photo, the girl at the desk and the two taps - and they go in his notes ("+tc.LastRecap.Substring(0,Mathf.Min(60,tc.LastRecap.Length))+")");
+    Require(hidden&&after,"The report's Continue button is not under the depot recap (Enter or a click skipped it) and comes once it is done (under "+!hidden+", after "+after+")");d.BeginShift(0);d.PaperOpen=false;}
+   // -- ...and after night two: the whole of 1958, said outright
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;yield return null;ServiceTimecard.RecapInTests=true;var tc=d.Timecard;int r0=tc.Recaps;tc.NightEnd();yield return WaitFor(()=>!tc.CardUp,70f);ServiceTimecard.RecapInTests=false;
+    Require(tc.Recaps==r0+1&&tc.LastRecap.Contains("Old Mrs. Vale shut the door")&&tc.LastRecap.Contains("Devil's child")&&st.Knows("cellar")&&st.Knows("gate")&&st.Knows("people"),"Night two ends with the recap: the cellar, who did what, the Devil's child - and his notes have it");}
+   // -- the night-one hints (Tab, V, B) are timed from when you have control, not from when the shift (and the intro) began
+   {d.BeginShift(0);d.PaperOpen=false;yield return new WaitForSeconds(.6f);float c0=d.ControlTime;var tc=d.Timecard;tc.Card("x","y",1.6f,true,null);yield return new WaitForSeconds(.4f);float c1=d.ControlTime;yield return new WaitForSeconds(1f);float c2=d.ControlTime;yield return WaitFor(()=>!tc.CardUp,8f);yield return new WaitForSeconds(.5f);float c3=d.ControlTime;
+    d.PaperOpen=true;yield return null;float c4=d.ControlTime;yield return new WaitForSeconds(1f);float c5=d.ControlTime;d.PaperOpen=false;
+    Require(c0>.3f&&Mathf.Abs(c2-c1)<.05f&&c3>c2+.2f&&c3<28f&&Mathf.Abs(c5-c4)<.05f,"Night one: the hints' clock runs only while you have control and can see them (before "+c0.ToString("F1")+", under a card "+c1.ToString("F2")+"->"+c2.ToString("F2")+", after "+c3.ToString("F1")+", clipboard up "+c4.ToString("F2")+"->"+c5.ToString("F2")+")");}
+   // -- Harrow's sermon notes, night two: your eyes go to them as you come to his table, and reading them goes in the notes
+   {st.ResetRoute();ServiceScenes27.GlanceInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(3);int g0=d.Scenes.Glances;
+    var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");bool shown=t&&t.gameObject.activeInHierarchy;
+    d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);yield return WaitFor(()=>d.Scenes.Glances>g0,5f);bool first=d.Scenes.Glances>g0&&d.Busy;
+    d.BeginShift(1);d.PaperOpen=false;yield return null;int g1=d.Scenes.Glances;d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);yield return WaitFor(()=>d.Scenes.Glances>g1,5f); // V29 (review): restarted mid-glance
+    d.Player.SmokeMouse=new Vector2(30,0); // and the mouse pulls hard to one side the whole time
+    bool glanced=first&&d.Scenes.Glances>g1&&d.Scenes.LastGlance=="harrow-sermon";bool locked=d.Focusing;yield return WaitFor(()=>!d.Busy,4f);var gv=d.Scene.View.transform;float gAngle=Vector3.Angle(gv.forward,d.Scenes.LastGlanceAt-gv.position);
+    yield return new WaitForSeconds(.3f);float gAfter=Vector3.Angle(gv.forward,d.Scenes.LastGlanceAt-gv.position);d.Player.SmokeMouse=Vector2.zero;
+    Require(locked&&gAngle<12f&&!d.Focusing&&gAfter>gAngle+15f,"The glance turns your eyes onto the paper, a mouse pulling away is held off while it lasts, and the mouse is yours again after ("+gAngle.ToString("F1")+" deg off at the end, "+gAfter.ToString("F0")+" deg once the mouse is free)");
+    bool read=false;if(t){for(int k=0;k<4&&!d.Scenes.CanReadPage;k++){yield return Face(t.position);yield return null;}if(d.Scenes.CanReadPage){d.Scenes.ReadPage();yield return new WaitForSeconds(.4f);read=d.Scenes.PageOpen&&d.Scenes.LastReadable=="harrow-sermon";yield return Shot("v29-sermon");d.Scenes.SmokeClosePage();}}
+    ServiceScenes27.GlanceInTests=false;
+    Require(shown&&glanced&&read&&st.Knows("five")&&st.Knows("devil"),"Harrow's, night two: his sermon notes on the table - your eyes go to them (again after the night is restarted mid-glance), you read them, and the five families and the Devil's child go in the notes (shown "+shown+", glance "+glanced+", read "+read+")");
+    Require(ServiceScript.ReadHarrowSermon.Contains("Devil's child")&&ServiceScript.ReadHarrowSermon.Contains("cellar"),"The sermon itself says what the notes take from it: the Devil's child, the cellar");}
+   // -- reading a page: the note goes in at once, the notes line comes when the page is put down
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 morrow-bulletin");bool got=false,under=true,after=false;
+    if(t){Vector3 stand=t.position;float best=99;for(int a=0;a<24;a++){var dv=Quaternion.Euler(0,a*15,0)*Vector3.forward;var q=t.position+dv*1.25f;if(UnityEngine.AI.NavMesh.SamplePosition(q,out var h,.7f,UnityEngine.AI.NavMesh.AllAreas)&&Mathf.Abs(h.position.y-t.position.y)<1.9f&&ServiceInteraction.Clear(h.position+Vector3.up*1.6f,t.position,t.parent,d.Scene.Walker.transform)){float dd=Vector3.Distance(h.position,q);if(dd<best){best=dd;stand=h.position;}}}
+     d.Player.SmokePlaceWalker(stand);yield return new WaitForSeconds(.3f);for(int k=0;k<4&&!d.Scenes.CanReadPage;k++){yield return Face(t.position);yield return null;}
+     if(d.Scenes.CanReadPage){d.Scenes.ReadPage();yield return null;got=st.Knows("floor");under=st.Toast;yield return new WaitForSeconds(5f);d.Scenes.PutDown();yield return null;after=st.Toast;}}
+    Require(got&&!under&&after,"Reading a page puts its note in at once, and NOTES UPDATED comes when the page is put down, not unseen under it (in "+got+", under "+under+", after "+after+")");}
+   // -- standing right over a paper (the table's end), the glance still ends on it - the look can tilt as far down as the mouse
+   {st.ResetRoute();ServiceScenes27.GlanceInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");float ang=-1;int g0=d.Scenes.Glances;bool onScreen=false;
+    if(t){Vector3 stand=t.position;float best=99;for(int a=0;a<24;a++){var dv=Quaternion.Euler(0,a*15,0)*Vector3.forward;var q=t.position+dv*.6f;if(UnityEngine.AI.NavMesh.SamplePosition(q,out var h,.6f,UnityEngine.AI.NavMesh.AllAreas)&&Mathf.Abs(h.position.y-t.position.y)<1.9f&&ServiceInteraction.Clear(h.position+Vector3.up*1.6f,t.position,t.parent,d.Scene.Walker.transform)){float dd=Vector3.Distance(h.position,q);if(dd<best){best=dd;stand=h.position;}}}
+     d.Player.SmokePlaceWalker(stand);d.Player.SmokeLook(0,-10);yield return WaitFor(()=>d.Scenes.Glances>g0,5f);yield return WaitFor(()=>!d.Busy,6f);var v=d.Scene.View.transform;ang=Vector3.Angle(v.forward,t.position-v.position);var vp=d.Scene.View.WorldToViewportPoint(t.position);onScreen=vp.z>0&&vp.x>.12f&&vp.x<.88f&&vp.y>.06f&&vp.y<.94f;yield return Shot("v29-glance-close");}
+    ServiceScenes27.GlanceInTests=false;Require(onScreen,"Standing at Harrow's table right by his sermon, the glance still ends with the paper in plain view ("+ang.ToString("F1")+" deg from the centre)");}
+   // -- the sermon lies beside where the papers go: aimed at it you are offered a read; aimed at the place for the papers,
+   //    the notice (with R named whenever the page is in your aim too)
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(3);var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");bool read=false,desk=false;string got="";
+    if(t){d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);for(int k=0;k<4&&!d.Scenes.CanReadPage;k++){yield return Face(t.position);yield return null;}yield return null;yield return null;read=HudHas("Read his notes");
+     yield return Face(p.DeliveryPoint.position);yield return null;yield return null;desk=d.NearbyDoor()==3&&HudHas("Leave the notice");got=UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Where(x=>x.gameObject.activeInHierarchy&&x.text.Contains("Leave the notice")).Select(x=>x.text).FirstOrDefault()??"";yield return Shot("v29-sermon-prompt");}
+    Require(read&&desk,"Harrow's, night two: aimed at his sermon you are offered a read; aimed at the place for the papers you are offered the notice ('"+got+"')");}
+   // -- and the sermon is not there on night one
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");
+    Require(t&&!t.gameObject.activeInHierarchy,"Harrow's sermon notes are only there on night two");}
+   // -- who it was: get away from Morrow's and he says it was Agnes Morrow (and it goes in the notes)
+   // -- ...but only once he knows enough to: nothing on night one at Vale's, nothing before the page that says it; Walter is only what his door showed
+   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;yield return null;int i0=st.Identities;st.Survived(1);bool v1=st.Identities==i0;d.BeginShift(1);d.PaperOpen=false;yield return null;
+    st.Survived(5);st.Survived(3);st.Survived(4);bool none=st.Identities==i0;st.Unlock("stairs",true);st.Survived(4);bool bell=st.Identities==i0+1&&st.LastIdentity==ServiceScript.Identity29[4];
+    st.Survived(0);bool walter=st.Identities==i0+2&&st.LastIdentity==ServiceScript.Identity29[0]&&!st.Knows("gate")&&!ServiceScript.Identity29[0].Contains("'58")&&!ServiceScript.Identity29[0].Contains("girl");
+    d.BeginShift(1);d.PaperOpen=false;bool heard=false;float hw=Time.time+10f;while(Time.time<hw){if(d.Notice==ServiceScript.Identity29[0]||d.Notice==ServiceScript.Identity29[4])heard=true;yield return null;}bool cut=!heard; // restarting the night drops a line still waiting
+    st.MusicBox(d.Scene.Walker.transform.position,6f,.2f);bool box=st.MusicBoxPlaying;d.BeginShift(1);d.PaperOpen=false;yield return null;bool boxStopped=!st.MusicBoxPlaying;
+    Require(v1&&none&&bell&&walter&&cut&&box&&boxStopped,"Who it was is said only once he knows enough to: not on night one at Vale's, not before the page or the recap that says it; Walter's only says what his door showed; a restarted night drops a waiting line and stops the music box (v1 "+v1+", none "+none+", bell "+bell+", walter "+walter+", cut "+cut+", box "+box+"/"+boxStopped+")");}
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;st.Unlock("floor",true);yield return null;var p=d.Property(5);d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);
+    int id0=st.Identities;d.Life.OpenDoor(p,true);d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);d.Horror.Begin(5);yield return WaitFor(()=>d.Horror.Active,3f);yield return new WaitForSeconds(.5f);
+    d.Player.EnterCar();yield return null;bool escaped=d.Horror.Phase==PursuitPhase.Escaped;yield return WaitFor(()=>d.Notice==ServiceScript.Identity29[5],18f);bool said=d.Notice==ServiceScript.Identity29[5];
+    Require(escaped&&st.Identities==id0+1&&said&&st.Knows("people"),"Who it was: away from Morrow's (her bulletin read), he says it was Agnes Morrow, her floor still wet - and the notes have it (escaped "+escaped+", said "+said+")");d.Horror.ResetEncounter();}
+   // -- night three at Vale's: it comes out of the shut room upstairs - a straight run out gets away, waiting to look gets you caught
+   foreach(int late in new[]{0,1,2}){bool hesitate=late==2;ServiceScenes27.RulesInTests=true;d.BeginShift(2);d.PaperOpen=false;if(d.Scene.LateRoad)d.Scene.LateRoad.SetActive(true);yield return null;var p=d.Property(1);var o=Outward(p);
+    d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);yield return Leave26(p);bool doorWasOpen=d.Life.DoorOpenDegrees(1)>=25f;
+    yield return WaitFor(()=>d.Horror.Active,8f);bool shut=d.Horror.FromShutRoom;float path=d.Horror.SpawnPathDistance;bool roomLine=d.Horror.Instruction==ServiceScript.ValeShutRoom;bool quietDoor=d.Horror.QuietFrontDoor||!d.Life.DoorClosing(1)&&doorWasOpen; yield return Shot("v29-vale3-"+late); // the creak only happens if her door was shut
+    if(late>=1)yield return WaitFor(()=>d.Horror.Phase==PursuitPhase.Chase,4f);if(late==2)yield return new WaitForSeconds(1.6f);
+    float t0=Time.time;yield return Sprint(p.Door.position+o*1.8f,true,30,()=>d.Horror.Caught);yield return RunDrive(p,()=>d.Horror.Caught||d.CanEnterCar);
+    float gap=d.Horror.Agent?Vector3.Distance(d.Horror.Agent.transform.position,d.Scene.Walker.transform.position):-1;bool atCar=!d.Horror.Caught&&d.CanEnterCar;if(atCar){d.Player.EnterCar();yield return null;}
+    if(late==1)Require(shut,"Vale's, night three, measured: start running only once it moves - "+(atCar?"you just get away, it "+gap.ToString("F1")+" m behind":"it has you ("+gap.ToString("F1")+" m)"));
+    if(late==0)Require(roomLine&&quietDoor,"Vale's, night three: \"Mother's room\" is the line on screen as it comes, and her front door only creaks open (line "+roomLine+", quiet door "+quietDoor+")");
+    if(late==0){bool room=st.LastIdentity==ServiceScript.Identity29ValeRoom;Require(room,"Away from Vale's on night three, he says who it was: old Mrs. Vale, kept shut in that room ("+st.LastIdentity.Substring(0,Mathf.Min(40,st.LastIdentity.Length))+")");}
+    if(late==1){}else if(!hesitate)Require(shut&&atCar&&d.Horror.Phase==PursuitPhase.Escaped,"Vale's, night three: it comes out of the shut room upstairs ("+path.ToString("F1")+" m behind you by the stairs) - out and down her drive at a run, you get away ("+(Time.time-t0).ToString("F1")+" s, it "+gap.ToString("F1")+" m behind)");
+    else Require(shut&&!atCar&&(d.Horror.Caught||d.Horror.Phase==PursuitPhase.Attack),"Vale's, night three: stand and look for a second and a half once it moves, and it has you before the car (caught "+d.Horror.Caught+", "+gap.ToString("F1")+" m)");
+    yield return WaitFor(()=>!d.Horror.Caught,8f);d.Horror.ResetEncounter();ServiceScenes27.RulesInTests=false;}
+   // -- night three, the last house: June by the bed, your eyes turned to her, and he says who she is
+   {st.ResetRoute();ServiceBlink.QuietInTests=false;d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(2);var b=d.Blink;int r0=b.Route9Shows;int mb0=st.MusicBoxes;
+    d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.3f);d.Player.SmokePlaceWalker(p.OpeningCentre+p.Inward*1.6f);yield return new WaitForSeconds(.3f);yield return FaceAt(p.InteriorBounds.center+Vector3.up*1.4f,.4f);
+    yield return WaitFor(()=>b.Route9Shows>r0,8f);bool held=d.Busy;bool hers=st.MusicBoxPlaying&&st.MusicBoxes>mb0;d.Player.SmokeMouse=new Vector2(30,0);yield return WaitFor(()=>d.Notice==ServiceScript.Route9June,6f);var jv=d.Scene.View.transform;float jAngle=Vector3.Angle(jv.forward,b.FocusPoint-jv.position);bool jLock=d.Focusing;bool jSeen=b.InFullView(jv.position,b.Route9At);
+    Require(jSeen,"June stands in the open when he names her: head, waist and both sides in plain view (not behind a wall's edge)");
+    d.Player.SmokeMouse=Vector2.zero;Require(jAngle<10f&&jLock&&hers,"June: when he says her name your eyes are on her face though the mouse pulls away, and her music box plays from her first moment ("+jAngle.ToString("F1")+" deg off)");yield return new WaitForSeconds(.2f);yield return Shot("v29-route9-june");bool fig=b.FigureShown;yield return WaitFor(()=>d.Notice==ServiceScript.Route9June,4f);bool said=d.Notice==ServiceScript.Route9June;yield return WaitFor(()=>!b.Running,8f);
+    Require(held&&!d.Busy,"June holds you from her first moment (the papers cannot go down under her) and lets go after");
+    Require(b.Route9Shows==r0+1&&fig&&said&&st.Knows("face")&&st.MusicBoxes>0&&!b.FigureShown,"Night three, 1 County Route 9: June by the bed - your eyes turned to her, her music box, and he says it isn't Sofia, it's June (shown "+(b.Route9Shows-r0)+", figure "+fig+", said "+said+")");}
+   {st.ResetRoute();ServiceBlink.QuietInTests=false;d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(2);var b=d.Blink;int r0=b.Route9Shows;
+    d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.3f);d.Player.SmokePlaceWalker(p.OpeningCentre+p.Inward*1.6f);yield return new WaitForSeconds(.3f);yield return FaceAt(p.InteriorBounds.center+Vector3.up*1.4f,.4f);
+    yield return WaitFor(()=>b.Route9Shows>r0,8f);yield return WaitFor(()=>b.FigureShown,3f);bool was=b.FigureShown&&st.MusicBoxPlaying;d.Title();yield return null;
+    bool stopped=!b.Running&&!b.FigureShown&&!st.MusicBoxPlaying&&!d.Busy&&!d.Focusing;
+    d.BeginShift(2);d.PaperOpen=false;yield return null;int r1=b.Route9Shows;d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.3f);d.Player.SmokePlaceWalker(p.OpeningCentre+p.Inward*1.6f);yield return new WaitForSeconds(.3f);yield return FaceAt(p.InteriorBounds.center+Vector3.up*1.4f,.4f);
+    yield return WaitFor(()=>b.Route9Shows>r1,8f);d.Docket.Find(e=>e.Property==2).Result=ServiceResult.LeftAtDoor;yield return new WaitForSeconds(1.4f);bool aside=b.Route9Shows==r1+1&&!b.Running&&!b.FigureShown&&!d.Busy;
+    Require(was&&stopped&&aside,"June: quit to the title mid-scene and she, her music and the hold all stop; papers already down when she would show and she steps aside, letting go (title "+was+"/"+stopped+", aside "+aside+")");d.BeginShift(0);d.PaperOpen=false;}
+   // -- every page in the game fits its paper (nothing cut off the bottom, at a size you can read)
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;var bad=new System.Collections.Generic.List<string>();int smallest=99;
+    foreach(var (name,text,typed) in new[]{("photo",ServiceScript.ReadHarrowPhoto,false),("letter",ServiceScript.ReadValeLetter,false),("bulletin",ServiceScript.ReadMorrowBulletin,true),("sermon",ServiceScript.ReadHarrowSermon,false),("clipping",ServiceScript.ReadValeClipping,true),("bell",ServiceScript.BellPage,false),("summons",ServiceScript.FinaleSummons,true)}){
+     d.Scenes.SmokeShow(text,typed);yield return null;yield return null;bool fits=d.Scenes.PageFits;int size=d.Scenes.PageFontSize;smallest=Mathf.Min(smallest,size);if(!fits||size<14)bad.Add(name+" ("+size+")");if(name=="summons")yield return Shot("v29-summons-page");d.Scenes.SmokeClosePage();yield return null;}
+    d.Scenes.SmokeShow(string.Join("\n\n",Enumerable.Repeat(ServiceScript.ReadHarrowSermon,4)),false);yield return null;yield return null;bool caught=!d.Scenes.PageFits;d.Scenes.SmokeClosePage();yield return null;
+    Require(bad.Count==0&&caught,"Every page fits its paper at the smallest size it may shrink to - and a page four times too long is caught"+(bad.Count>0?" (cut off: "+string.Join(", ",bad)+")":caught?"":" (the check could not fail)"));}
+   // -- with everything in his notes (the end of night three), the notes card still shows every word
+   {st.ResetRoute();foreach(var k in new[]{"route","sofia","photo","taps","june","door","five","devil","stairs","people","floor","cellar","gate","home","sister","face"})st.Unlock(k,true); // in the order a player learns them
+    foreach(var e in ServiceScript.Notes29)st.Unlock(e.Substring(0,e.IndexOf('|')),true);d.PaperOpen=true;yield return null;yield return null;bool fit=d.HUD.NotesFit;int size=d.HUD.NotesFontSize;int n=d.HUD.NotesShown;yield return Shot("v29-notes-full");
+    string top=d.HUD.NotesRightText;bool newest=top.StartsWith("- "+ServiceStory29.Text("face"))&&top.Contains(ServiceStory29.Text("sister"));bool all=ServiceScript.Notes29.All(e=>(top+d.HUD.NotesEarlierText).Contains(e.Substring(e.IndexOf('|')+1)));d.PaperOpen=false;
+    Require(fit&&all&&newest&&n==ServiceScript.Notes29.Length&&size>=11,"All "+n+" notes are on the cards, every word, at a readable size - the newest (It's June, Dad's sister) at the top beside the docket (size "+size+", "+d.HUD.NotesOnRight+" beside the docket, fit "+fit+", all "+all+", newest "+newest+")");st.ResetRoute();}
+   // -- a chapter picked from the title starts from its own night's notes and leaves the saved route's notes alone
+   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;st.Unlock("stairs",true);string saved=PlayerPrefs.GetString("SERVICE.test.notes29","");
+    d.StartChapter(2);d.PaperOpen=false;yield return null;bool chapter=d.NightIndex==2&&st.Knows("home")&&st.Knows("cellar")&&!st.Knows("stairs");st.Unlock("face",true);bool kept=PlayerPrefs.GetString("SERVICE.test.notes29","")==saved;
+    d.StartChapter(0);d.PaperOpen=false;yield return null;bool one=st.Known.Count==2&&!st.Knows("face");
+    PlayerPrefs.SetInt("SERVICE.test.night",1);d.ContinueRoute();d.PaperOpen=false;yield return null;bool back=st.Knows("stairs")&&!st.Knows("face")&&!st.Knows("home");
+    d.StartChapter(0);d.PaperOpen=false;st.Unlock("five",true);foreach(var entry in d.Docket)entry.Result=ServiceResult.Served;d.Player.TeleportCar(new Vector3(-10,.08f,0),Quaternion.identity);d.Player.EnterCar();d.Player.StopEngine();yield return null;bool filed=d.TryFinishShift();
+    yield return WaitFor(()=>!d.Timecard.CardUp,60f);bool committed=PlayerPrefs.GetString("SERVICE.test.notes29","").Contains("five");d.BeginShift(0);d.PaperOpen=false;
+    Require(filed&&committed,"A chapter's report replaces the route save - and its notes go with it, so CONTINUE matches");
+    Require(chapter&&kept&&one&&back,"A chapter starts from its own night's notes and leaves the saved route's notes as they were; continuing the route brings them back (chapter "+chapter+", kept "+kept+", night one "+one+", back "+back+")");st.ResetRoute();}
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;d.Player.SmokePlaceWalker(d.Property(0).Gate.position);yield return new WaitForSeconds(.3f);st.Unlock("photo");yield return null;yield return null;
+    bool foot=HudText(ServiceScript.NotesUpdatedFoot);yield return Shot("v29-notes-toast-foot");Require(foot,"On foot the notes line says Tab is in the car");st.ResetRoute();}
+   // -- the summons says what each household did
+   {var s=ServiceScript.FinaleSummons;Require(s.Contains("sister of THOMAS LOWELL")&&ServiceScript.FinaleSummonsThought.Contains("Dad"),"The summons, which every player reads, says June was Dad's sister");
+    Require(s.Contains("HARROW, who held the lamp")&&s.Contains("BELL, who carried her down")&&s.Contains("VALE, who shut the door")&&s.Contains("MORROW, who scrubbed the floor")&&s.Contains("CORRELL, who kept the gate shut"),"The summons says what each household did");}
+   // -- a night started as a player starts it: the clipboard up a while - nothing said under it - then down: the depot line, then the page
+   {d.BeginShift(1);yield return null;string pager0=d.Scenes.LastPager;bool open=d.PaperOpen;yield return new WaitForSeconds(6f);bool quietUnder=d.Scenes.LastPager==pager0&&string.IsNullOrEmpty(d.Notice);
+    d.PaperOpen=false;d.SetCursor();yield return WaitFor(()=>d.Notice==ServiceScript.DepotIntro[1],3f);bool depot=d.Notice==ServiceScript.DepotIntro[1];yield return WaitFor(()=>st.Knows("june"),25f);yield return WaitFor(()=>d.Scenes.LastPager==ServiceScript.Pager1,5f); // an earlier test can leave Pager1 as the last page
+    Require(st.Knows("june"),"The hospital page on night two puts \"who is June\" in his notes");
+    Require(open&&quietUnder&&depot&&d.Scenes.LastPager==ServiceScript.Pager1,"A night started as a player does: nothing is said under the open clipboard; put it down and the depot line comes, then the hospital page (under "+quietUnder+", depot "+depot+")");}
+   st.ResetRoute();
+  }
   IEnumerator V28(){
    // -- the camera filter can't be turned off (a saved Off comes back as Subtle)
    {int keep=d.Camcorder.Level;d.Camcorder.Set(0);bool floor=d.Camcorder.Level==1;bool neverOff=true;for(int k=0;k<6;k++){d.Camcorder.Cycle();if(d.Camcorder.Level<1)neverOff=false;}
@@ -511,7 +648,7 @@ namespace ServiceGameV2 {
     yield return Knock26(p);d.Player.SmokePlaceWalker(p.OpeningCentre+p.Inward*(p.DoorWidth+.8f));yield return new WaitForSeconds(.4f);yield return FaceAt(p.OpeningCentre+Vector3.up*1.2f,.6f);
     if(d.Life.DoorOpenDegrees(1)>25f&&d.NearbyLeaf()==1){d.ToggleDoor(1);yield return new WaitForSeconds(1.6f);}bool shut=d.Life.DoorOpenDegrees(1)<6f;
     yield return Leave26(p);yield return WaitFor(()=>d.Horror.Active,8f);bool began=d.Horror.Active;yield return WaitFor(()=>d.Life.DoorOpenDegrees(1)>25f,1.5f);bool banged=d.Life.DoorOpenDegrees(1)>25f;
-    yield return WaitFor(()=>d.Horror.Phase==PursuitPhase.Chase,6f);yield return Sprint(p.Door.position+o*1.8f,true,30,()=>d.Horror.Caught);yield return RunDrive(p,()=>d.Horror.Caught||d.CanEnterCar);
+    /* V29: you run at the slam - night three does not wait for you to watch it come */yield return Sprint(p.Door.position+o*1.8f,true,30,()=>d.Horror.Caught);yield return RunDrive(p,()=>d.Horror.Caught||d.CanEnterCar);
     bool atCar=!d.Horror.Caught&&d.CanEnterCar;if(atCar){d.Player.EnterCar();yield return null;}
     Require(shut&&began&&banged&&atCar&&d.Horror.Phase==PursuitPhase.Escaped,"Vale's, night three: shut her door behind you, papers down - it comes, her door bangs open, you run out and get away (shut "+shut+", began "+began+", door open "+banged+", at the car "+atCar+")");d.Horror.ResetEncounter();ServiceScenes27.RulesInTests=false;}
    // -- V28b (audit): Morrow's bulletin cannot be read through her front wall from the porch

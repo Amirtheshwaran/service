@@ -115,7 +115,7 @@ namespace ServiceGameV2 {
    float t=0;float top=b.position.y;yield return new WaitForSeconds(.12f+delay);
    while(t<1.6f&&rb&&!(rb.linearVelocity.y>-.4f&&b.position.y<top-.3f)){t+=Time.deltaTime;yield return null;}
    if(b){d.Audio.HorrorAt("bookfall",b.position,.7f);LastLanding=b.position;if(b==LastBook){var o=b.position-lastRowAt;o.y=0;LastOut=Vector3.Dot(o,lastFw);}}
-   if(!saidTonight){saidTonight=true;yield return new WaitForSeconds(.9f);if(!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active))d.Say(ServiceScript.BookFell);}
+   if(!saidTonight){saidTonight=true;yield return new WaitForSeconds(.9f);{float w=0;while(w<10f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;yield return null;}} /* V29 (frame review): not over the line already up */if(!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active)&&string.IsNullOrEmpty(d.Notice))d.Say(ServiceScript.BookFell);}
    yield return new WaitForSeconds(2.5f);if(rb){rb.isKinematic=true;}
   }
  }

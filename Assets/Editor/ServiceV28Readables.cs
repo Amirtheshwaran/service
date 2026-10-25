@@ -13,6 +13,7 @@ namespace ServiceGameV2.Editor {
   //  vale-letter     77 Latigo, night two: on the console in her front hall
   //  morrow-bulletin 108 Latigo, night two: on the console in her hall
   //  vale-clipping   77 Latigo, night three: on the study desk, beside where the papers go
+  //  harrow-sermon   236 Millbrook, night two: on his dining table, beside where the papers go (V29)
   // pictures of each readable where it lies: from standing height nearby, and close
   public static void ReadablesLook28(){Open();Physics.SyncTransforms();var dir=Path.Combine(Work,"Audit","v28","readables");Directory.CreateDirectory(dir);foreach(var f in Directory.GetFiles(dir))File.Delete(f);
    var nav=UnityEngine.AI.NavMesh.AddNavMeshData(county.Navigation);var muted=MuteFeatures();var n0=NeutralLight();var cam=AuditCam();cam.aspect=4f/3f;cam.nearClipPlane=.02f;
@@ -46,6 +47,8 @@ namespace ServiceGameV2.Editor {
    Lay(1,"vale-letter","vest-console",null,-12f,1.05f);
    Lay(5,"morrow-bulletin","hall-console",null,8f,1.1f);
    {var p1=county.Properties.First(x=>x.Index==1);var dp=p1.DeliveryPoint?p1.DeliveryPoint.position:(Vector3?)null;Lay(1,"vale-clipping","study-desk",dp.HasValue?dp.Value+Vector3.right*.32f:(Vector3?)null,20f,1.25f,dp);}
+   // V29: Harrow's sermon notes, night two - on his dining table, a hand's width from where the papers go
+   {var p3=county.Properties.First(x=>x.Index==3);var dp3=p3.DeliveryPoint?p3.DeliveryPoint.position:(Vector3?)null;Lay(3,"harrow-sermon","dining-table",dp3.HasValue?dp3.Value+Vector3.forward*.45f:(Vector3?)null,-8f,1.15f,dp3);}
    {var p=county.Properties.First(x=>x.Index==3);var at=p.DeliveryPoint?p.DeliveryPoint.position:p.Door.position;
     var frame=PropRoots(p).Where(t=>t.name.ToLowerInvariant().Contains("photo")).OrderBy(t=>Vector3.Distance(t.position,at)).FirstOrDefault();
     if(frame){var m=new GameObject("V28 readable — harrow-photo");m.transform.SetParent(frame,false);var r=frame.GetComponentsInChildren<Renderer>().Select(x=>x.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});m.transform.position=r.center;sb.AppendLine($"harrow-photo: on {IdOf(frame)} at {r.center:F2}, {Vector3.Distance(r.center,at):F1} m from his table");}}
