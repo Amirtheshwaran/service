@@ -25,10 +25,11 @@ namespace ServiceGameV2 {
   public static string Text(string key){foreach(var e in ServiceScript.Notes29){int i=e.IndexOf('|');if(i>0&&e.Substring(0,i)==key)return e.Substring(i+1);}return null;}
   public bool Knows(string key)=>known.Contains(key);
   public IEnumerable<string> Lines=>known.Select(Text).Where(t=>!string.IsNullOrEmpty(t));
-  public bool Unlock(string key,bool quiet=false){if(string.IsNullOrEmpty(key)||known.Contains(key)||Text(key)==null)return false;known.Add(key);Unlocks++;LastUnlocked=key;if(!quiet)NewAt=Time.unscaledTime;Save();return true;}
+  public bool Unlock(string key,bool quiet=false){if(string.IsNullOrEmpty(key)||known.Contains(key)||Text(key)==null)return false;known.Add(key);Unlocks++;LastUnlocked=key;if(!quiet)NewAt=Time.unscaledTime;return true;} // V30: saved when a report is filed (Commit)
   public bool Toast=>Time.unscaledTime-NewAt<4.5f;public void Nudge(){NewAt=Time.unscaledTime;}
   // V29 (review): a chapter's report replaces the route save - its notes become the route's then, so CONTINUE matches
-  public void Commit(){if(!transient)return;transient=false;Save();}
+  public void Commit(){transient=false;Save();}
+  public void BeginNight(int night){if(transient)known.Clear();else Load();NightStart(night);} // V30: a restarted night starts from what was filed
   public void ResetRoute(){transient=false;known.Clear();NewAt=-99;System.Array.Clear(identified,0,6);Save();}
   // each night starts knowing what the earlier nights' recaps said (a continued route, or a chapter picked from the title)
   public void NightStart(int night){System.Array.Clear(identified,0,6);Unlock("route",true);Unlock("sofia",true);

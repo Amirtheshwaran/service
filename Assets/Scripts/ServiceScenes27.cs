@@ -26,7 +26,7 @@ namespace ServiceGameV2 {
   bool bellWarned,bellLeft,bellKept;public bool BellKept=>bellKept;
   // V28b: caught at Bell's on night two (his door, his stairs): that was the night's chase - the walk back in to leave the
   // papers again is not "coming back", and his door does not bang again
-  public void BellCaught(){bellKept=true;bellLeft=false;}public int BellReturns {get;private set;}
+  public void BellCaught(){bellKept=true;bellLeft=false;}public void ValeCaught(){valeCame=valeWarned=valeKnocked=valeOutside=false;valeOpenFor=0;} /* V30: her rule holds on the retry too */public int BellReturns {get;private set;}
   public void Initialize(ServiceDirector director){d=director;hand=Resources.Load<Font>("Fonts/Notes/Kalam-Regular");
    var o=new GameObject("V27 scenes",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));o.transform.SetParent(transform,false);canvas=o.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=75;
    var sc=o.GetComponent<CanvasScaler>();sc.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;sc.referenceResolution=new Vector2(1280,720);sc.matchWidthOrHeight=1;
@@ -50,9 +50,9 @@ namespace ServiceGameV2 {
    default:return null;}}
   void FindReadables(){if(readables.Count>0||!d||!d.Scene)return;foreach(var t in d.Scene.GetComponentsInChildren<Transform>(true)){if(!t.name.StartsWith("V28 readable"))continue;int k=t.name.IndexOf("— ");if(k<0)continue;var r=Def(t.name.Substring(k+2).Trim());if(r==null)continue;r.t=t;readables.Add(r);}}
   void ShowReadables(){FindReadables();foreach(var r in readables){r.read=r.glanced=false;if(r.t&&r.t.GetComponent<Renderer>())r.t.gameObject.SetActive(r.night==d.NightIndex);}}
-  Readable NearReadable(){if(!d||PageOpen||Frozen||d.Busy||d.Player.InCar||d.Horror.Active||d.Horror.Caught||FinaleRunning)return null;var cam=d.Scene.View.transform;Readable best=null;float bd=9;
+  Readable NearReadable(){if(!d||PageOpen||Frozen||BuildingUp||d.Busy||d.Player.InCar||d.Horror.Active||d.Horror.Caught||FinaleRunning)return null;var cam=d.Scene.View.transform;Readable best=null;float bd=9;
    foreach(var r in readables){if(!r.t||r.night!=d.NightIndex||!r.t.gameObject.activeInHierarchy&&r.t.GetComponent<Renderer>())continue;var to=r.t.position-cam.position;float dist=to.magnitude;if(dist>(r.key=="harrow-photo"?2.6f:2.1f)||dist>=bd)continue;
-    if(Vector3.Dot(cam.forward,to.normalized)<.82f)continue;if(!ServiceInteraction.Clear(cam.position,r.t.position+Vector3.up*.02f,r.key=="harrow-photo"?r.t.parent:r.t,d.Scene.Walker.transform))continue;
+    if(Vector3.Dot(cam.forward,to.normalized)<.88f)continue; /* V30: a tighter aim - the prompt sat on the jug or the mirror beside the paper */if(!ServiceInteraction.Clear(cam.position,r.t.position+Vector3.up*.02f,r.key=="harrow-photo"?r.t.parent:r.t,d.Scene.Walker.transform))continue;
     {var hp=r.t.GetComponentInParent<ServiceProperty>();if(hp&&!(ServiceLife.Indoors(hp,d.Scene.Walker.transform.position)&&ServiceLife.UnderRoof(d.Scene.Walker.transform.position)))continue;} // V28b (audit): not through her front wall from the porch
     best=r;bd=dist;}return best;}
   public float ReadAim{get{var cam=d.Scene.View.transform;var b=d.Books?d.Books.StairBook:null;Vector3? at=BookInReach&&b?b.position:NearReadable() is Readable r?r.t.position:(Vector3?)null;return at.HasValue?Vector3.Dot(cam.forward,(at.Value-cam.position).normalized):-2f;}}
@@ -61,7 +61,8 @@ namespace ServiceGameV2 {
   void OpenText(string text,bool typed,bool hold){PageOpen=true;pageHolds=hold;pageAt=Time.unscaledTime;pageMinHold=hold?.35f:1.2f;if(hold)d.Hold(true);d.Audio.Paper();pageText.font=typed?(typedFont?typedFont:pageText.font):(hand?hand:pageText.font);pageText.fontSize=typed?28:34;pageText.resizeTextMaxSize=typed?30:36;pageText.text=text;
    pageShade.color=new Color(0,0,0,.62f);pagePaper.color=typed?new Color(.90f,.88f,.80f,1):new Color(.87f,.83f,.72f,1);pageText.color=new Color(.18f,.1f,.08f,1);pageHint.color=new Color(1,1,1,hold?.7f:0);}
   Font typedFont;
-  public void ResetForShift(){StopAllCoroutines();glancing=false;CancelOutside();reading=null;valeOpenFor=0;valeWarned=valeKnocked=valeCame=valeOutside=freezeDone=pagerShown=false;bellWarned=bellLeft=bellKept=false;Frozen=FinaleRunning=false;ClosePage();ShowReadables();gloomTarget=0;ServiceJumpscare.Glitch=0; /* V28b (review): a freeze cut short by quitting no longer leaves its tape glitch on */if(gloom)gloom.color=new Color(0,0,0,0);
+  readonly System.Collections.Generic.List<Light> dimmed=new System.Collections.Generic.List<Light>(); // V30 (flow hunt): the freeze, the build-up and the finale put lamps out for good
+  public void ResetForShift(){StopAllCoroutines();glancing=false;BuildingUp=false;ServiceTorchExposure.Flicker=1f;foreach(var l in dimmed)if(l)l.enabled=true;dimmed.Clear();CancelOutside();reading=null;valeOpenFor=0;valeWarned=valeKnocked=valeCame=valeOutside=freezeDone=pagerShown=false;bellWarned=bellLeft=bellKept=false;Frozen=FinaleRunning=false;ClosePage();ShowReadables();gloomTarget=0;ServiceJumpscare.Glitch=0; /* V28b (review): a freeze cut short by quitting no longer leaves its tape glitch on */if(gloom)gloom.color=new Color(0,0,0,0);
    if(d&&d.Audio)d.Audio.Hush=false;if(d&&d.Scene.Flashlight)d.Scene.Flashlight.intensity=d.TorchExposure?ServiceTorchExposure.Throw:d.Scene.Flashlight.intensity;}
   void Update(){
    if(!d)return;if(gloom)gloom.color=new Color(0,0,0,Mathf.MoveTowards(gloom.color.a,gloomTarget,Time.unscaledDeltaTime*1.4f));
@@ -73,7 +74,7 @@ namespace ServiceGameV2 {
   // V29 ("players oblivious... not looking at something they are supposed to"): the first time you are near tonight's
   // paper and can see it, your eyes go to it for a moment and he says what it is - then it is yours to read or not
   public int Glances {get;private set;} public string LastGlance {get;private set;}="";public static bool GlanceInTests;bool glancing;public bool Glancing=>glancing;public Vector3 LastGlanceAt {get;private set;}
-  void Glance(){if(glancing||(d.IsSmoke&&!d.IsTour&&!GlanceInTests))return;if(PageOpen||Frozen||FinaleRunning||d.Busy||d.PaperOpen||d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.NoteOpen>=0||(d.Timecard&&d.Timecard.Blocking)||(d.Dialogue&&d.Dialogue.Active))return;
+  void Glance(){if(glancing||(d.IsSmoke&&!d.IsTour&&!GlanceInTests))return;if(PageOpen||Frozen||BuildingUp||FinaleRunning||d.Busy||d.PaperOpen||d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.NoteOpen>=0||(d.Timecard&&d.Timecard.Blocking)||(d.Dialogue&&d.Dialogue.Active))return;
    if(Time.frameCount%5!=0)return;FindReadables();var cam=d.Scene.View.transform;var w=d.Scene.Walker.transform.position;
    foreach(var r in readables){if(r.glanced||r.read||!r.t||r.night!=d.NightIndex)continue;var at=r.t.position;if(Vector3.Distance(at,cam.position)>3.6f)continue;
     var hp=r.t.GetComponentInParent<ServiceProperty>();if(hp&&!(ServiceLife.Indoors(hp,w)&&ServiceLife.UnderRoof(w)))continue;
@@ -88,11 +89,12 @@ namespace ServiceGameV2 {
    d.Audio.HorrorAt("pager",d.Scene.View.transform.position+d.Scene.View.transform.right*.3f-Vector3.up*.3f,.5f);yield return new WaitForSeconds(.6f);{float w0=0;while(!string.IsNullOrEmpty(d.Notice)&&w0<12f){w0+=Time.deltaTime;yield return null;}}LastPager=line;d.Say(line);if(d.Story)d.Story.Unlock(night==0?"sofia":night==1?"june":null);
    yield return new WaitForSeconds(7.5f);{float w=0;while(!string.IsNullOrEmpty(d.Notice)&&d.Notice!=line&&w<10f){w+=Time.deltaTime;yield return null;}}d.Say(thought);}
   // ---- Harrow's, night two: footsteps behind you before the breathing
-  public IEnumerator HarrowBuildup(ServiceProperty p){Buildups++;var cam=d.Scene.View.transform;var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled&&Vector3.Distance(l.transform.position,p.TableApproach.position)<6f).ToList();
-   foreach(var on in new[]{false,true,false,true,false}){foreach(var l in lamps)l.enabled=on;if(!on)d.Audio.HorrorAt("lightsout",p.TableApproach.position+Vector3.up,.25f);yield return new WaitForSeconds(on?.12f:.2f);}
+  public bool BuildingUp {get;private set;} // V30 (input hunt): the sermon could be opened in the build-up and the watcher started under it
+  public IEnumerator HarrowBuildup(ServiceProperty p){Buildups++;BuildingUp=true;var cam=d.Scene.View.transform;var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled&&Vector3.Distance(l.transform.position,p.TableApproach.position)<6f).ToList();
+   dimmed.AddRange(lamps);foreach(var on in new[]{false,true,false,true,false}){foreach(var l in lamps)l.enabled=on;if(!on)d.Audio.HorrorAt("lightsout",p.TableApproach.position+Vector3.up,.25f);yield return new WaitForSeconds(on?.12f:.2f);}
    yield return new WaitForSeconds(.7f);
    foreach(var dist in new[]{7f,5.2f,3.6f,2.4f}){var back=-cam.forward;back.y=0;back.Normalize();d.Audio.HorrorAt("floorstep",cam.position+back*dist-Vector3.up*1.4f,Mathf.Lerp(.55f,.3f,dist/7f),.82f);yield return new WaitForSeconds(.78f);}
-   d.Say(ServiceScript.HarrowSteps);d.Audio.HorrorAt("woodstress",cam.position-cam.forward*1.6f-Vector3.up*1.2f,.3f);yield return new WaitForSeconds(1.1f);}
+   d.Say(ServiceScript.HarrowSteps);d.Audio.HorrorAt("woodstress",cam.position-cam.forward*1.6f-Vector3.up*1.2f,.3f);yield return new WaitForSeconds(1.1f);BuildingUp=false;}
   // ---- Vale's: shut the door behind you. V28: the rule holds on night two as well, quicker (the note says so again), and
   // the door can be shut from her hall. Night two, door shut and the papers down: it knocks on the outside of her door,
   // and when you open it to leave it is standing on her walk - night one it tries the open door, night two it waits
@@ -146,7 +148,7 @@ namespace ServiceGameV2 {
   public bool Freezing=>Frozen;
   public void BellFreeze(ServiceProperty p){if(freezeDone)return;freezeDone=true;StartCoroutine(Freeze(p));}
   IEnumerator Freeze(ServiceProperty p){Freezes++;Frozen=true;d.Hold(true);var cam=d.Scene.View.transform;var torch=d.Scene.Flashlight;
-   var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled).ToList();foreach(var l in lamps)l.enabled=false;d.Audio.HorrorAt("lightsout",cam.position,.35f);
+   var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled).ToList();dimmed.AddRange(lamps);foreach(var l in lamps)l.enabled=false;d.Audio.HorrorAt("lightsout",cam.position,.35f);
    if(torch){torch.enabled=false;}yield return new WaitForSeconds(.5f);
    // it is on the landing when the torch comes back
    var e=d.Scene.Entity;var agent=e.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
@@ -155,7 +157,7 @@ namespace ServiceGameV2 {
    foreach(var a in e.GetComponentsInChildren<Animator>())if(a.gameObject.activeInHierarchy){a.SetBool("Moving",false);a.speed=.6f;}
    if(torch){torch.enabled=true;}d.Audio.HorrorAt("breath",top+Vector3.up*1.5f,.55f,.8f);if(d.Dread)d.Dread.Pulse(.9f);gloomTarget=.42f;ServiceJumpscare.Glitch=.35f;
    float t=0;bool said=false;while(t<4.6f){t+=Time.deltaTime;d.Player.FocusOn(top+Vector3.up*1.45f,1-Mathf.Exp(-Time.deltaTime*3f));if(!said&&t>1f){said=true;d.Say(ServiceScript.BellFreeze);}
-    if(torch)torch.intensity=ServiceTorchExposure.Throw*(Random.value<.08f?.15f:1f);yield return null;}
+    ServiceTorchExposure.Flicker=Random.value<.08f?.15f:1f;yield return null;}ServiceTorchExposure.Flicker=1f;
    // it goes: the torch stutters out, and when it comes back the landing is empty
    if(torch)torch.enabled=false;d.Audio.HorrorAt("floorstep",top+Vector3.up*2.4f,.4f,.8f);yield return new WaitForSeconds(.45f);e.SetActive(false);if(agent)agent.enabled=true;
    yield return new WaitForSeconds(.35f);if(torch){torch.enabled=true;torch.intensity=ServiceTorchExposure.Throw;}ServiceJumpscare.Glitch=0;gloomTarget=.18f;
@@ -189,7 +191,7 @@ namespace ServiceGameV2 {
    d.Audio.HorrorAt("pager",cam.position+cam.right*.3f-Vector3.up*.3f,.55f);yield return new WaitForSeconds(.7f);var page=ServiceScript.PagerFinal.Replace("{TIME}",now);LastPager=page;d.Say(page);
    yield return new WaitForSeconds(7f);d.Say(ServiceScript.FinaleNow.Replace("{TIME}",now));yield return new WaitForSeconds(3.6f);
    // the house goes dark and quiet
-   foreach(var l in p.GetComponentsInChildren<Light>())l.enabled=false;d.Audio.HorrorAt("lightsout",cam.position,.4f);d.Audio.Hush=true;if(torch)torch.enabled=false;d.Hold(false);
+   foreach(var l in p.GetComponentsInChildren<Light>()){if(l.enabled)dimmed.Add(l);l.enabled=false;}foreach(var h in p.GetComponentsInChildren<ServiceHearth>())h.Snuff(); /* V30 (audio hunt): the fire glowed and crackled in the dark */d.Audio.HorrorAt("lightsout",cam.position,.4f);d.Audio.Hush=true;if(torch)torch.enabled=false;d.Hold(false);
    yield return new WaitForSeconds(2.2f);
    d.Audio.HorrorAt("herbreath",cam.position-cam.forward*1.1f,.5f);yield return new WaitForSeconds(1.1f);d.Narrate(ServiceScript.FinaleVoice);
    yield return new WaitForSeconds(2.6f);if(torch)torch.enabled=true;

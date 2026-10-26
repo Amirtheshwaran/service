@@ -27,6 +27,7 @@ namespace ServiceGameV2 {
     if(indoors){if(rain.isPlaying)rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);}
     else if(!rain.isPlaying)rain.Play();
    }
+   if(Time.time>=nextFlash&&((d.Audio&&d.Audio.Hush)||(d.Scenes&&d.Scenes.FinaleRunning)||(d.Timecard&&d.Timecard.Blocking)))nextFlash=Time.time+Random.Range(4f,10f); /* V30 */
    if(Time.time>=nextFlash&&(!d.Presentation||!d.Presentation.IntroVisible))TriggerLightning();
    FlashStrength=flashTime<0?0:Mathf.Pow(Mathf.Clamp01(1-(Time.time-flashTime)/.65f),2);
    if(!FlashesEnabled)FlashStrength=0;
@@ -42,7 +43,7 @@ namespace ServiceGameV2 {
    }if(changed)rain.SetParticles(cabinParticles,count);
   }
   public void TriggerLightning(){flashTime=Time.time;nextFlash=Time.time+Random.Range(24f,46f);LightningCount++;StartCoroutine(ThunderAfter(Random.Range(1.4f,3.4f)));}
-  IEnumerator ThunderAfter(float delay){yield return new WaitForSeconds(delay);if(d&&d.Audio)d.Audio.Thunder(Sheltered);}
+  IEnumerator ThunderAfter(float delay){yield return new WaitForSeconds(delay);if(d&&d.Audio&&!d.Audio.Hush&&!(d.Scenes&&d.Scenes.FinaleRunning))d.Audio.Thunder(Sheltered);}
   public void Save(){PlayerPrefs.SetInt("SERVICE.lightning",FlashesEnabled?1:0);}
  }
 }

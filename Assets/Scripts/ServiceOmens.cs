@@ -14,7 +14,7 @@ namespace ServiceGameV2 {
   public int ValeStage {get;private set;} public int ValeGlimpses {get;private set;} public Vector3 ValeFrom=>valeH; public Vector3 ValeTo=>valeE;
   bool valeDone;float valeDur=2.2f,valeT,valeSaidAt=-1,valeCheck,valeSeenFor;Vector3 valeE,valeH,valeBase;GameObject valeBody;
   public void Initialize(ServiceDirector director){d=director;}
-  public void ResetForShift(){
+  public void ResetForShift(){StopAllCoroutines();Focusing=false;
    if(glimpseUntil>0&&d.Scene.Entity){var ag=d.Scene.Entity.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}
    if(ValeStage>0)EndVale(false);valeDone=false;ValeStage=0;ValeGlimpses=0;valeUpFor=valeClearFor=0;valeCreaked=false;valeSaidAt=-1;valeSeenFor=0;
    foreach(var l in killed)if(l)l.enabled=true;killed.Clear();foreach(var h in FindObjectsByType<ServiceHearth>(FindObjectsInactive.Include,FindObjectsSortMode.None))h.Relight();doorBeatHouse=-1;doorBeatAt=-1;doorBeatDone=false;DoorBeatRunning=false;
@@ -23,6 +23,15 @@ namespace ServiceGameV2 {
    if(d.NightIndex==0){var p=d.Property(5);var clip=Resources.Load<AudioClip>("Audio/V5/static/static_1");if(clip){if(!radio){var g=new GameObject("Morrow radio (static)");radio=g.AddComponent<AudioSource>();}
      radio.transform.position=(p.SoundPoint?p.SoundPoint.position:p.InteriorBounds.center)+Vector3.up*.2f;radio.clip=clip;radio.loop=true;radio.spatialBlend=1;radio.rolloffMode=AudioRolloffMode.Linear;radio.minDistance=1.5f;radio.maxDistance=16;radio.volume=.32f;radio.dopplerLevel=0;radio.Play();}}
   }
+  // V30 (frame review: the line said a lamp came on while the lights went out, out of sight behind you): you look back
+  // at his house - and the porch light goes out while you are looking at it
+  public bool Focusing {get;private set;} public int PorchOuts {get;private set;}
+  System.Collections.IEnumerator PorchOut(ServiceProperty p,bool say){PorchOuts++;var at=(p.PorchLight?p.PorchLight.transform.position:p.Door.position+Vector3.up*2.2f);
+   bool look=!(d.IsSmoke&&!d.IsTour)&&!d.Player.InCar&&!d.Busy&&!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active)&&!(d.Walter&&d.Walter.Chasing)&&!d.PaperOpen&&d.NoteOpen<0;if(look){d.Hold(true);Focusing=true;}
+   float t=0;while(look&&t<.75f){t+=Time.deltaTime;d.Player.FocusOn(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   if(p.PorchLight)p.PorchLight.enabled=false;if(p.WindowLight)p.WindowLight.enabled=false;d.Audio.HorrorAt("woodstress",p.Door.position,.18f);
+   t=0;while(look&&t<1.1f){t+=Time.deltaTime;d.Player.FocusOn(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   if(look){Focusing=false;d.Hold(false);}{float w=0;while(w<8f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;yield return null;}}if((say||look)&&string.IsNullOrEmpty(d.Notice)&&!d.Horror.Active)d.Say(ServiceScript.LightsOut);}
   bool Quiet=>string.IsNullOrEmpty(d.Notice)&&!d.Busy&&!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active);
   bool Inside(int i){var p=d.Property(i);return p.InteriorBounds.Contains(d.Scene.Walker.transform.position+Vector3.up*.9f);}
   void Update(){
@@ -31,7 +40,7 @@ namespace ServiceGameV2 {
     DoorBeat();
     // Harrow: the porch light goes out behind you
     if(Vector3.Distance(walker,d.Property(3).Door.position)<8)wasAtHarrow=true;
-    if(!porchDone&&wasAtHarrow&&d.ResultAt(3)!=ServiceResult.Pending){var p=d.Property(3);if(!d.Player.InCar&&Vector3.Distance(walker,p.Door.position)>14){porchDone=true;Fired++;if(p.PorchLight)p.PorchLight.enabled=false;if(p.WindowLight)p.WindowLight.enabled=false;d.Audio.HorrorAt("woodstress",p.Door.position,.18f);if(Quiet)d.Say(ServiceScript.LightsChanged);}}
+    if(!porchDone&&wasAtHarrow&&d.ResultAt(3)!=ServiceResult.Pending){var p=d.Property(3);if(!d.Player.InCar&&Vector3.Distance(walker,p.Door.position)>14){porchDone=true;Fired++;StartCoroutine(PorchOut(p,Quiet));}}
     // Vale: footsteps upstairs, and then something at the end of the hall
     Upstairs(false);
     ValeHall();

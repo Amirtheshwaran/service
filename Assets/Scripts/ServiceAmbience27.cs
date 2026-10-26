@@ -14,7 +14,7 @@ namespace ServiceGameV2 {
    nextOut=Time.time+6;nextIn=Time.time+8;nextHorn=Time.time+80;nextOwl=Time.time+Random.Range(12f,22f);}
   void Update(){
    if(!d||d.Phase!=ServicePhase.Playing||d.Audio.Hush||d.PaperOpen){if(bed)bed.volume=Mathf.MoveTowards(bed.volume,0,Time.unscaledDeltaTime*.2f);return;}
-   bool car=d.Player.InCar;var w=d.Scene.Walker.transform.position;bool indoors=!car&&ServiceLife.UnderRoof(w)&&d.InsideVilla;bool threat=d.Horror.Active||d.Horror.Caught;
+   bool car=d.Player.InCar;var w=d.Scene.Walker.transform.position;bool indoors=!car&&ServiceLife.UnderRoof(w)&&d.InsideVilla;bool threat=d.Horror.Active||d.Horror.Caught||(d.Walter&&d.Walter.Chasing);
    if(bed)bed.volume=Mathf.MoveTowards(bed.volume,car||threat?.0f:indoors?.012f:.05f,Time.unscaledDeltaTime*.05f);
    // an owl up in the trees, off the road; from the car it is fainter (the glass)
    if(!threat&&!indoors&&Time.time>nextOwl){nextOwl=Time.time+Random.Range(26f,60f);var cv=d.Scene.View.transform;var od=Quaternion.Euler(0,Random.Range(0f,360f),0)*Vector3.forward;

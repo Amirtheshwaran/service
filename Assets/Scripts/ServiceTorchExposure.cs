@@ -4,6 +4,7 @@ namespace ServiceGameV2 {
  // five metres and burned to plain white (the playtest: "while the note is on the door, if I use the flashlight nothing
  // is visible"). Like the auto-iris on a real camcorder, the torch eases down as the surface it points at comes closer.
  public sealed class ServiceTorchExposure:MonoBehaviour {
+  public static float Flicker=1f; /* V30: a scene's torch stutter (Bell's freeze) that the exposure pass keeps */
   ServiceDirector d;Light torch;float baseIntensity,scale=1,nextScan;readonly System.Collections.Generic.List<SkinnedMeshRenderer> figures=new System.Collections.Generic.List<SkinnedMeshRenderer>();
   public float Scale=>scale;public float LastDistance {get;private set;} public int Figures=>figures.Count;public int Updates {get;private set;} public static bool Trace;public string Why {get;private set;}="";
   // V27 ("the flashlight does not flash unless you're against a surface"): a real torch throw - six times the light,
@@ -30,6 +31,6 @@ namespace ServiceGameV2 {
    if(Trace){var sb=new System.Text.StringBuilder();sb.Append($"from {from:F2} dir {ray.direction:F2}; hits:");foreach(var h in Physics.SphereCastAll(ray,.05f,Near+.5f,~0,QueryTriggerInteraction.Collide))sb.Append($" {h.collider.name}(L{h.collider.gameObject.layer},{h.distance:F2},{h.collider.GetType().Name})");sb.Append("; near figures:");foreach(var r in figures){if((r.bounds.center-from).sqrMagnitude<9f){var b=r.bounds;b.Expand(-.08f);sb.Append($" {r.name} {b.center:F2}/{b.size:F2} hit {b.IntersectRay(ray,out float q)} {q:F2};");}}Why=sb.ToString();}
    LastDistance=dist;float want=Mathf.Clamp((dist*dist)/(Near*Near),Floor,1f);
    scale=Mathf.MoveTowards(scale,want,Time.deltaTime*(want<scale?6f:2.5f));
-   torch.intensity=baseIntensity*scale;}
+   torch.intensity=baseIntensity*scale*Flicker;}
  }
 }

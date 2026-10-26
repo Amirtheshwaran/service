@@ -75,7 +75,7 @@ namespace ServiceGameV2
         public bool IsSmoke { get; private set; }
         public bool IsTour { get; private set; }
         public bool IsChaos { get; private set; }
-        public bool Focusing => (Scenes && Scenes.Glancing) || (Blink && Blink.Focusing); // V29: a forced look the mouse cannot pull away from
+        public bool Focusing => (Scenes && Scenes.Glancing) || (Blink && Blink.Focusing) || lookingAtLight || (Omens && Omens.Focusing) || (Walter && Walter.Focusing) || petting || (Scenes && Scenes.Frozen); // V29: a forced look the mouse cannot pull away from
         public bool InputBlocked => Phase != ServicePhase.Playing || PaperOpen || (Horror!=null&&(Horror.Caught||Horror.ForcedLook)) || (Timecard!=null&&Timecard.Blocking);
         public bool AllResolved => Docket.Count > 0 && Docket.TrueForAll(e => e.Result != ServiceResult.Pending);
         public bool CanFinish => (AllResolved || EndedEarly) && !Horror.Active && !Horror.Caught && Player.InCar && Player.Speed < .6f && ServiceInteraction.InDepot(Scene.Car.position, Scene.Depot.position);
@@ -173,12 +173,13 @@ namespace ServiceGameV2
                 if (Phase == ServicePhase.Paused) Resume();
                 else if (Scenes&&(Scenes.PageOpen||Scenes.ClosedFrame==Time.frameCount)) { } // V28b (audit): Esc puts a page down (ServiceScenes27), it does not pause
                 else if (NoteOpen >= 0) { NoteOpen = -1; Audio.Paper(); } // V22: Esc puts a held note down first
-                else if (PaperOpen) { PaperOpen = false; SetCursor(); }
+                else if (PaperOpen && !(Timecard && Timecard.Blocking)) { PaperOpen = false; SetCursor(); }
                 else if (Phase == ServicePhase.Playing) Pause();
             }
             if (Phase != ServicePhase.Playing) return;
+            if (ResumedFrame == Time.frameCount) return; // V30: the E or Space that resumed does not also knock, leave papers or start the car
             // V20: no drawn map. Tab takes up the clipboard, but only with the car stopped.
-            if (Player.InCar && Pressed(Key.Tab))
+            if (Player.InCar && Pressed(Key.Tab) && !(Timecard && Timecard.Blocking) && !Busy && !Horror.Caught)
             {
                 if (!PaperOpen && Player.Speed > 1.5f) Say(ServiceScript.NotWhileDriving);
                 else ToggleDocument(false);
@@ -193,7 +194,7 @@ namespace ServiceGameV2
             if (Time.unscaledTime > noticeUntil) Notice = "";
             if (NoteOpen >= 0) { var np = Property(NoteOpen); if (Player.InCar || Horror.Active || Horror.Caught || np.NoticePoint == null || Vector3.Distance(Scene.View.transform.position, np.NoticePoint.position) > 3.2f) NoteOpen = -1; }
             if (!PaperOpen && !Horror.Active && !Horror.Caught) EvaluateCues(Time.deltaTime);
-            if (InputBlocked || Busy) return;
+            if (InputBlocked || Busy || (Scenes && Scenes.FinaleRunning)) return; // V30: not the car or the torch in the finale's dark
             MuddyCheck();SecondWipe();
             if (Pressed(Key.F)) ToggleTorch();
             // E also looks over the right shoulder while sprinting, so reaching the car must not depend on releasing Shift first.
@@ -217,9 +218,10 @@ namespace ServiceGameV2
         }
 
         // V21: the car is entered from outside, with a clear line to it; a door, note or table being looked at wins.
-        public bool CanEnterCar=>!Player.InCar&&!InsideVilla&&Vector3.Distance(Scene.View.transform.position,Scene.Car.position+Vector3.up)<3.5f&&ServiceInteraction.Clear(Scene.View.transform.position,Scene.Car.position+Vector3.up*.9f,Scene.Car,Scene.Walker.transform)&&NoteOpen<0&&NearbyNotice()<0&&NearbyKnockDoor()<0&&NearbyDoor()<0&&NearbyLeaf()<0;
+        public bool CanEnterCar=>!(Scenes&&Scenes.FinaleRunning)&&!Player.InCar&&!InsideVilla&&Vector3.Distance(Scene.View.transform.position,Scene.Car.position+Vector3.up)<3.5f&&ServiceInteraction.Clear(Scene.View.transform.position,Scene.Car.position+Vector3.up*.9f,Scene.Car,Scene.Walker.transform)&&NoteOpen<0&&NearbyNotice()<0&&NearbyKnockDoor()<0&&NearbyDoor()<0&&NearbyLeaf()<0;
         // V22: the door of a house you let yourself into, from the step outside: shut it behind you, or open it again.
         // Only at non-friendly doors (residents close their own), never while busy, reading, in an encounter or a car.
+        public bool HasUseTarget=>!Player.InCar&&(NearbyNotice()>=0||NearbyKnockDoor()>=0||NearbyDoor()>=0||NearbyLeaf()>=0||(Scenes&&Scenes.CanReadPage)||CanEnterCar||CanPetDog||CanWipeFeet);
         public int NearbyLeaf(){
             if(Player.InCar||Busy||Horror.Active||Horror.Caught||NoteOpen>=0||!Life||(Dialogue&&Dialogue.Active))return -1;
             var w=Scene.Walker.transform.position;
@@ -242,14 +244,15 @@ namespace ServiceGameV2
         public bool CanPetDog=>Life&&!Player.InCar&&!Busy&&NoteOpen<0&&!(Dialogue&&Dialogue.Active)&&Life.DogPresent&&Life.CanPet(Scene.Walker.transform.position)&&ServiceInteraction.Reachable(Scene.View,Life.PetPoint,2.6f,Life.DogTransform);
         public bool TryPetDog(){if(!CanPetDog)return false;StartCoroutine(PetDog());return true;}
         public bool TryWipeFeet(){if(!CanWipeFeet)return false;StartCoroutine(WipeFeet());return true;}
-        IEnumerator PetDog(){Busy=true;var hands=Scene.View.GetComponentInChildren<ServiceHands>();StartCoroutine(Life.Pet());
+        bool petting;
+        IEnumerator PetDog(){Busy=true;petting=true;var hands=Scene.View.GetComponentInChildren<ServiceHands>();StartCoroutine(Life.Pet());
             // V26: you look down at him while your hand goes to him (it used to pet the air in front of you, at eye level)
             float t=0;bool reached=false,said=false;
             while(t<2.35f){t+=Time.deltaTime;Player.FocusOn(Life.PetLook,1-Mathf.Exp(-Time.deltaTime*6));
                 if(!reached&&t>=.3f){reached=true;if(hands){hands.Play("Place");hands.ReleasePaper();}} // V26: the empty left hand comes down onto him (Reach went out to the side, out of view)
                 if(!said&&t>=.75f){said=true;Say(Life.Pets>1?ServiceScript.PetRexAgain:ServiceScript.PetRex[Mathf.Clamp(NightIndex,0,ServiceScript.PetRex.Length-1)]);}
                 yield return null;}
-            Busy=false;}
+            Busy=false;petting=false;}
         public bool ToggleDoor(int i){if(NearbyLeaf()!=i)return false;StartCoroutine(SwingDoor(i));return true;}
         IEnumerator SwingDoor(int i){
             Busy=true;var p=Property(i);bool close=Life.DoorOpenDegrees(i)>25;
@@ -273,7 +276,7 @@ namespace ServiceGameV2
 
         public void BeginShift(int index)
         {
-            StopAllCoroutines();
+            StopAllCoroutines();lookingAtLight=false;petting=false;if(!keepRun)chapterRun=false;keepRun=false;if(Mathf.Clamp(index,0,2)==0)CorrellBranch=false; // V30
             Time.timeScale = 1;
             Phase = ServicePhase.Playing;
             NightIndex = Mathf.Clamp(index, 0, 2);
@@ -301,7 +304,7 @@ namespace ServiceGameV2
             shiftStartedAt = IsSmoke && !IsTour ? -99 : Time.unscaledTime;
             // V21: the night opens on a typed time card (date, then the time) over black.
             if(Timecard){Timecard.Clear();if(!(IsSmoke&&!IsTour))Timecard.NightStart();}
-            controlTime=0;if(Story){Story.ResetForShift();Story.NightStart(NightIndex);}
+            controlTime=0;if(Story){Story.ResetForShift();Story.BeginNight(NightIndex);}
             SetCursor();
         }
 
@@ -360,7 +363,7 @@ namespace ServiceGameV2
                 linger[i] += dt;
                 bool pending = Docket.Exists(e => e.Property == p.Index && e.Result == ServiceResult.Pending);
                 /* V28b (review): the arrival line waits for a line still up (the road vision on night three) instead of being lost - not once you are in, talking, or 12 s on */if (distance < 16 && !arrived[i] && pending) { if (nearSince[i] <= 0) nearSince[i] = Time.time; var line = p.Index==0&&CorrellBranch&&NightIndex>=1?ServiceScript.WalterArrivalBranch:ServiceScript.Arrival(p.Index, NightIndex); if (line == null || inside[i] || Time.time - nearSince[i] > 12f) arrived[i] = true; else if (string.IsNullOrEmpty(Notice) && !Busy && !(Dialogue && Dialogue.Active)) { arrived[i] = true; Say(line); } }
-                if (!inside[i] && pending && p.InteriorBounds.Contains(Scene.Walker.transform.position + Vector3.up * .3f) && Vector3.Dot(Scene.Walker.transform.position - p.Door.position, Outward(p)) < -0.8f && ServiceLife.UnderRoof(Scene.Walker.transform.position)) { inside[i] = true; var t = ServiceScript.For(p.Index); if (t != null && !string.IsNullOrEmpty(t.Inside)) { if (string.IsNullOrEmpty(Notice) && !Busy) Say(t.Inside); else StartCoroutine(LaterWhenClear(0f, t.Inside)); } /* V29 (frame review): not over the glance's line */ if (p.Index == 2) StartCoroutine(LaterWhenClear(7.5f, ServiceScript.ParcelInside)); }
+                if (!inside[i] && pending && p.InteriorBounds.Contains(Scene.Walker.transform.position + Vector3.up * .3f) && Vector3.Dot(Scene.Walker.transform.position - p.Door.position, Outward(p)) < -0.8f && ServiceLife.UnderRoof(Scene.Walker.transform.position)) { inside[i] = true; var t = ServiceScript.For(p.Index); if (t != null && !string.IsNullOrEmpty(t.Inside) && (NightIndex == 0 || p.Index == 2 || (p.Index == 4 && NightIndex == 1))) { if (string.IsNullOrEmpty(Notice) && !Busy) Say(t.Inside); else StartCoroutine(LaterWhenClear(0f, t.Inside)); } /* V29 (frame review): not over the glance's line */ if (p.Index == 2) StartCoroutine(LaterWhenClear(7.5f, ServiceScript.ParcelInside)); }
                 if (NightIndex > 0 && !stallArmed && !IsFriendly(p.Index) && !(p.Index == 4 && NightIndex == 1) && linger[i] > 24) { stallArmed = true; Player.IgnitionDelayPending = true; }
                 if (i == 0 && distance > 11 && Time.time > nextDog && !(Life && Life.DogBusy) && !(CorrellBranch && NightIndex >= 1)) // V25: no dog on the branch nights
                 {
@@ -387,7 +390,7 @@ namespace ServiceGameV2
                     if (p.WindowLight != null) p.WindowLight.enabled = !p.WindowLight.enabled;
                     changed[i] = true;
                     EnvironmentChanges++;
-                    if (!lightsLine && distance < 26 && string.IsNullOrEmpty(Notice)) { lightsLine = true; Say(ServiceScript.LightsChanged); }
+                    if (!lightsLine && distance < 26 && string.IsNullOrEmpty(Notice)) { lightsLine = true; var lamp = p.WindowLight != null ? p.WindowLight : p.PorchLight; Say(lamp.enabled ? ServiceScript.LightsChanged : ServiceScript.LightsOut); StartCoroutine(LookAtLight(lamp.transform.position)); } /* V30 */
                 }
             }
         }
@@ -439,6 +442,7 @@ namespace ServiceGameV2
         public void Attempt(int index, ServiceResult result)
         {
             if (Phase != ServicePhase.Playing || Busy || Horror.Active || Horror.Caught || ResultAt(index) != ServiceResult.Pending) return;
+            if (index == 2 && NightIndex == 2 && result == ServiceResult.LeftAtDoor && ResultAt(1) == ServiceResult.Pending) { Say(ServiceScript.Route9NotYet); return; } /* V30 (flow hunt): the finale ended the game with Vale skipped */
             DocketEntry entry = Docket.Find(e => e.Property == index);
             if (entry == null) return;
             ServiceProperty p = Property(index);
@@ -483,7 +487,7 @@ namespace ServiceGameV2
             if(Interrupted()){if(p.PostedPaper)p.PostedPaper.SetActive(false);yield break;}
             if(Phase!=ServicePhase.Playing&&Phase!=ServicePhase.Paused)yield break;
             entry.Result=ServiceResult.LeftAtDoor;Audio.Paper();PapersPlaced++;
-            if(encounter){if(index==3&&Scenes)yield return Scenes.HarrowBuildup(p);/* V28b (review): out of his house during the build-up (or in the car) - it does not start behind a driver */if(!Horror.Active&&!Horror.Caught&&!(index==3&&(Player.InCar||!ServiceLife.Indoors(p,Scene.Walker.transform.position))))Horror.Begin(index);yield break;}
+            if(encounter){if(index==3&&Scenes)yield return Scenes.HarrowBuildup(p);/* V28b (review): out of his house during the build-up (or in the car) - it does not start behind a driver */if(!Horror.Active&&!Horror.Caught&&!(index==3&&(Player.InCar||!ServiceLife.Indoors(p,Scene.Walker.transform.position)))){if(Scenes&&Scenes.PageOpen)Scenes.PutDown();Horror.Begin(index);}yield break;}
             if(index==2&&NightIndex==2&&Scenes){Scenes.Finale(p);yield break;} // V27: the last house - the ending
             if (index == 4 && NightIndex == 1 && !(Scenes && Scenes.BellKept)) Horror.ArmReturnAmbush(); // V28: not twice in a night
             if (!p.HasEncounter && !IsFriendly(index) && NightIndex > 0 && !string.IsNullOrEmpty(p.RevealLine))
@@ -523,6 +527,7 @@ namespace ServiceGameV2
                 if(Life)Life.OpenDoor(p,true);
                 // V21: the resident waits back in the hall until the leaf is open, then steps up into the doorway.
                 float answerWait=0;while(answerWait<2.6f&&residents&&!residents.InDoorway(p.Index)){answerWait+=Time.deltaTime;yield return null;}
+                if(Notice=="A floorboard creaks beyond the door.")ClearNotice(); // V29b: not still up with them in the doorway
                 yield return new WaitForSeconds(.25f);
                 if(entry.Property==0&&CorrellBranch&&NightIndex>=1){yield return CorrellTurn(entry,p);Busy=false;yield break;}
                 var talk=ServiceScript.Doorstep(entry.Property,NightIndex);
@@ -597,6 +602,11 @@ namespace ServiceGameV2
         public void RetryVilla(){RetryProperty(1);}
         public void RetryProperty(int index){if(index>=0&&index<6)shutByPlayer[index]=false;var entry=Docket.Find(e=>e.Property==index);if(entry!=null)entry.Result=IsFriendly(index)?ServiceResult.Served:ServiceResult.Pending;if(Property(index).PostedPaper)Property(index).PostedPaper.SetActive(false);Busy=false;PaperOpen=MapOpen=false;accessGranted[index]=true;if(Life)Life.OpenDoor(Property(index),true);Player.IgnitionDelayPending=false;}
         public void RequestEarlyFinish() { if (Phase == ServicePhase.Playing) { EndedEarly = true; PaperOpen = false; Say(ServiceScript.RouteClosedEarly); SetCursor(); } }
+        // V30: a light changed in a house you are walking up to - your eyes go to it a moment (not in the car, not mid-scene)
+        bool lookingAtLight; public int LightLooks {get;private set;}
+        bool LookBlocked => Player.InCar || Horror.Active || Horror.Caught || (Dialogue && Dialogue.Active) || (Walter && Walter.Chasing) || (Scenes && (Scenes.FinaleRunning || Scenes.Frozen || Scenes.PageOpen)) || NoteOpen >= 0 || PaperOpen || (Timecard && Timecard.Blocking);
+        IEnumerator LookAtLight(Vector3 at) { if ((IsSmoke && !IsTour) || Busy || LookBlocked) yield break; LightLooks++; Hold(true); lookingAtLight = true; float t = 0;
+            while (t < 1.3f && Phase == ServicePhase.Playing && !(Horror.Active || (Walter && Walter.Chasing) || (Scenes && Scenes.FinaleRunning))) { t += Time.deltaTime; Player.FocusOn(at, 1 - Mathf.Exp(-Time.deltaTime * 5f)); yield return null; } lookingAtLight = false; Hold(false); }
         IEnumerator Later(float seconds, string line) { yield return new WaitForSeconds(seconds); if (Phase == ServicePhase.Playing && !Horror.Active) Say(line); }
         // V29 (review): Route 9's second line waits for June (and any line up) instead of cutting her name off; dropped if never clear
         IEnumerator LaterWhenClear(float seconds, string line) { yield return new WaitForSeconds(seconds); float w = 0; while (w < 15f && (Busy || (Blink && Blink.Running) || !string.IsNullOrEmpty(Notice))) { w += Time.deltaTime; yield return null; }
@@ -614,15 +624,17 @@ namespace ServiceGameV2
             SetCursor();
             return true;
         }
-        public void NextShift() { if (NightIndex < 2) BeginShift(NightIndex + 1); else { Phase = ServicePhase.Finished; SetCursor(); } }
+        public void NextShift() { if (NightIndex < 2) { keepRun = true; BeginShift(NightIndex + 1); } else { Phase = ServicePhase.Finished; SetCursor(); } }
         public bool InsideVilla {get {if(Player==null||Player.InCar)return false;return Array.Exists(Scene.Properties,p=>p.InteriorBounds.Contains(Scene.Walker.transform.position+Vector3.up*.3f));}}
         string SavePrefix=>IsSmoke?"SERVICE.test.":IsChaos?"SERVICE.chaos.":"SERVICE.v5.";
         public bool HasSavedRoute=>PlayerPrefs.HasKey(SavePrefix+"night");
         public int ReachedNight=>Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"reached",0),0,2);
         void Reach(int night){if(night>ReachedNight){PlayerPrefs.SetInt(SavePrefix+"reached",night);PlayerPrefs.Save();}}
         // V27 CHAPTERS: start any night already reached, fresh (the route's own save is left as it is)
-        public void StartChapter(int night){EndingText=null;CorrellBranch=false;if(Story)Story.BeginChapter();Array.Clear(lastResults,0,lastResults.Length);BeginShift(Mathf.Clamp(night,0,ReachedNight));}
-        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(NightIndex<2){if(Story)Story.Commit();PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
+        bool chapterRun,keepRun;public bool ChapterRun=>chapterRun; // V30: a chapter never writes over the saved route ("Your saved route is kept")
+        public void RestartNight(){keepRun=true;BeginShift(NightIndex);}
+        public void StartChapter(int night){chapterRun=keepRun=true;EndingText=null;CorrellBranch=false;if(Story)Story.BeginChapter();Array.Clear(lastResults,0,lastResults.Length);BeginShift(Mathf.Clamp(night,0,ReachedNight));}
+        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(NightIndex<2&&!chapterRun){if(Story)Story.Commit();PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
         public void ContinueRoute(){EndingText=null;if(Story)Story.ContinueRoute();CorrellBranch=PlayerPrefs.GetInt(SavePrefix+"correll",0)==1;for(int i=0;i<6;i++)lastResults[i]=(ServiceResult)PlayerPrefs.GetInt(SavePrefix+"result"+i,0);BeginShift(Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"night",0),0,2));}
         public void NewRoute(){EndingText=null;CorrellBranch=false;if(Story)Story.ResetRoute();PlayerPrefs.DeleteKey(SavePrefix+"correll");PlayerPrefs.DeleteKey(SavePrefix+"night");Array.Clear(lastResults,0,lastResults.Length);PlayerPrefs.Save();BeginShift(0);}
         public void SaveOptions(){if(IsSmoke||IsChaos)return;PlayerPrefs.SetFloat("SERVICE.volume",Audio.Volume);PlayerPrefs.SetFloat("SERVICE.music",Audio.MusicVolume);PlayerPrefs.SetFloat("SERVICE.sensitivity",Player.Sensitivity);PlayerPrefs.SetFloat("SERVICE.motion",Player.CameraMotion);PlayerPrefs.SetFloat("SERVICE.blur",Player.MotionBlurAmount);if(Storm)Storm.Save();PlayerPrefs.Save();}
@@ -630,7 +642,7 @@ namespace ServiceGameV2
         public void Pause() { if (Phase != ServicePhase.Playing) return; Phase = ServicePhase.Paused; Time.timeScale = 0; SetCursor(); }
         public int ResumedFrame = -1;
         public void Resume() { if (Phase != ServicePhase.Paused) return; Phase = ServicePhase.Playing; Time.timeScale = 1; ResumedFrame = Time.frameCount; SetCursor(); }
-        public void Title() { StopAllCoroutines(); Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.StopEngine(); Horror.ResetEncounter(); SetCursor(); }
+        public void Title() { StopAllCoroutines(); lookingAtLight = false; petting = false; Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); if(Omens)Omens.ResetForShift(); if(Walter)Walter.ResetForShift(); if(Scare)Scare.ResetAll(); /* V30 */ /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.ResetForShift(depotStart, depotRotation); ConfigureNight(0); /* V30 (audio hunt): the torch lit the title shots; the house mix played at the title */ Horror.ResetEncounter(); SetCursor(); }
         public void SetCursor() { bool locked = Phase == ServicePhase.Playing && !PaperOpen && !IsSmoke; Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !locked; }
         void OnDestroy() { if(Audio&&Player)SaveOptions();AudioListener.pause=false;Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }

@@ -48,7 +48,7 @@ namespace ServiceGameV2 {
   public float GazeSeconds=>gazeSeconds;
   void LateUpdate(){if(Agent&&animators!=null)foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){if(lunging){a.SetBool("Moving",true);a.speed=1.9f;continue;}a.SetBool("Moving",Phase==PursuitPhase.Chase&&p.Encounter==EncounterKind.Pursuit&&Agent.velocity.sqrMagnitude>.08f);a.speed=Phase==PursuitPhase.Chase?Mathf.Clamp(Agent.velocity.magnitude/(p.CreatureVariant==3?4.8f:2.2f),.8f,p.CreatureVariant==3?1.4f:2.1f):1;}}
   public void Initialize(ServiceDirector director){d=director;nav=NavMesh.AddNavMeshData(d.Scene.Navigation);Agent=d.Scene.Entity.GetComponent<NavMeshAgent>();animators=d.Scene.Entity.GetComponentsInChildren<Animator>(true);ResetEncounter();}
-  public void ResetEncounter(){bellShut=false;QuietFrontDoor=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=fromShutRoom=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
+  public void ResetEncounter(){if(backlight){backlight.enabled=false;backlight.intensity=0;}bellShut=false;QuietFrontDoor=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=fromShutRoom=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
   static void DriveProgress(ServiceProperty p,Vector3 at,out float fromDoor,out float lateral){
    var r=p.ApproachRoute;fromDoor=0;lateral=float.MaxValue;if(r==null||r.Length<2){var o=at-p.Door.position;o.y=0;fromDoor=o.magnitude;lateral=0;return;}
    float total=0;for(int i=1;i<r.Length;i++)total+=Vector3.Distance(r[i-1],r[i]);
@@ -85,7 +85,7 @@ namespace ServiceGameV2 {
    d.Scene.Entity.SetActive(true);
    var spawn=returning?p.OpeningCentre+p.Inward*1.1f:p.EntitySpawn.position; // V27: Bell's ambush comes out of his front door (from the back room nobody ever saw it - "monster not coming, maybe stuck")
    if(spawnSet)spawn=spawnAt;
-   else if(p.Index==1&&d.NightIndex==2&&p.Encounter==EncounterKind.Pursuit&&!returning&&ShutRoomSpawn(p,out var shut)){spawn=shut;fromShutRoom=true;d.Say(ServiceScript.ValeShutRoom);if(d.Audio){d.Audio.HorrorAt("doorslam",shut+Vector3.up*1.2f,.7f);d.Audio.HorrorAt("woodstress",shut+Vector3.up,.45f);}}
+   else if(p.Index==1&&d.NightIndex==2&&p.Encounter==EncounterKind.Pursuit&&!returning&&ShutRoomSpawn(p,out var shut)){spawn=shut;fromShutRoom=true;d.Say(ServiceScript.ValeShutRoom);if(d.Dread)d.Dread.Pulse(.75f);if(d.Audio){d.Audio.HorrorAt("doorslam",shut+Vector3.up*1.2f,.7f);d.Audio.HorrorAt("woodstress",shut+Vector3.up,.45f);}}
    else if(p.Encounter==EncounterKind.Pursuit&&!returning){spawn=ExtendedSpawn(spawn);
     // V28 ("on day 2 he did not spawn"): at Morrow's it set off out of sight behind you and a player who ran never saw it.
     // It stands where you can see it - on the gallery, never between you and the stairs - and you turn to it
@@ -96,7 +96,7 @@ namespace ServiceGameV2 {
    ignitionEscape=returning&&d.Player.InCar;carContact=gazeSeconds=0;Fear=FearStart;lunging=false;strikeAt=0; if(returning&&d.Player.InCar&&!(d.Player.EngineRunning||d.Player.IsStarting)&&Vector3.Distance(d.Scene.Car.position,p.Door.position)>=18f)d.Player.IgnitionDelayPending=true; /* V28b (audit): parked close to his door, a dead engine was certain death */ /* V28b: the engine that will not turn over is for when it comes for you sat in the car - on foot, the run to the car is the escape */ /* V26: not with the engine running or turning over (it hung over to the next stop) */stillAnchored=false;movingFor=0;
    Agent.Warp(hit.position);SpawnPathDistance=PathLength(hit.position,d.Scene.Walker.transform.position);Agent.speed=5.25f;var facing=d.Scene.Walker.transform.position-hit.position;facing.y=0;if(facing.sqrMagnitude>.01f)Agent.transform.rotation=Quaternion.LookRotation(facing);Agent.isStopped=true;Phase=PursuitPhase.Reveal;Elapsed=repath=steps=LookAwaySeconds=0;growl=5;lastWalker=d.Scene.Walker.transform.position;
    if(p.WindowLight)p.WindowLight.enabled=false;if(p.EncounterLights!=null)foreach(var l in p.EncounterLights)if(l)l.enabled=l.transform.position.y<p.TableApproach.position.y-1;
-   d.Scene.Flashlight.enabled=true;d.Audio.HorrorAt(p.Encounter==EncounterKind.LookAway?"breath":"reveal",hit.position,.52f);// V23: Bell's return ambush is a chase too (his house is a look-away house, so it ran in silence)
+   if(!d.Player.InCar)d.Scene.Flashlight.enabled=true; /* V30: not in the car (it shone from the driver's eyes all the drive) */d.Audio.HorrorAt(p.Encounter==EncounterKind.LookAway?"breath":"reveal",hit.position,.52f);// V23: Bell's return ambush is a chase too (his house is a look-away house, so it ran in silence)
    d.Audio.Pursuit(returning||p.Encounter==EncounterKind.Pursuit);
   }
   void Update(){
@@ -112,7 +112,7 @@ namespace ServiceGameV2 {
      if(!bellShut&&d.Life.DoorOpenDegrees(4)<=5&&!d.Life.DoorMoving(4)&&!bell.InteriorBounds.Contains(w+Vector3.up*.3f)&&dist>4)bellShut=true; // already shut
      if(!bellShut&&d.Life.DoorOpenDegrees(4)>5&&!bell.InteriorBounds.Contains(w+Vector3.up*.3f)&&dist>4&&(Vector3.Dot(eye.forward,(bell.Door.position-eye.position).normalized)<.2f||dist>14)){bellShut=true;d.Life.OpenDoor(bell,false,false,1.6f);}
      // V25: however you leave - down the drive or straight across the lawn to the car (a playtester cut across and nothing came)
-     if(bellShut&&d.Life.DoorOpenDegrees(4)<3&&dist>7&&(d.Player.InCar?lateral<8f&&d.Player.Speed<2f:dist<34&&(progress>8||lateral>=5))&&!bell.InteriorBounds.Contains(w+Vector3.up*.3f)){ /* in the car: anywhere on his drive (it is 65 m long), parked */armedReturn=false;ReturnAmbushes++;d.BellGone=true;d.Say(ServiceScript.ReturnAmbush);d.Audio.HorrorAt("doorslam",bell.Door.position,.7f);d.Audio.HorrorAt("metalrattle",bell.SoundPoint.position,.32f);d.Life.OpenDoor(bell,true,true,.18f);BeginEncounter(4,true);return;}
+     if(bellShut&&d.Life.DoorOpenDegrees(4)<3&&dist>7&&(d.Player.InCar?lateral<8f&&d.Player.Speed<2f:dist<34&&(progress>8||lateral>=5))&&!bell.InteriorBounds.Contains(w+Vector3.up*.3f)){ /* in the car: anywhere on his drive (it is 65 m long), parked */armedReturn=false;ReturnAmbushes++;d.BellGone=true;d.Say(ServiceScript.ReturnAmbush);d.Audio.HorrorAt("doorslam",bell.Door.position,.7f);d.Audio.HorrorAt("metalrattle",bell.SoundPoint.position,.32f);d.Life.OpenDoor(bell,true,true,.18f);BeginEncounter(4,true);StartCoroutine(Backlight(bell,4.5f));return;}
     }
     if(d.Player.InCar)return;foreach(var h in d.Scene.Properties)if(h.HasEncounter&&!d.IsFriendly(h.Index)&&d.ResultAt(h.Index)==ServiceResult.Pending&&Vector3.Distance(d.Scene.Walker.transform.position,h.Door.position)<18){approach[h.Index]+=Time.deltaTime;if(approach[h.Index]>3&&cue[h.Index]==0){cue[h.Index]++;d.Audio.HorrorAt(h.Index%2==0?"metalrattle":"woodstress",h.SoundPoint.position,.16f);}if(approach[h.Index]>11&&cue[h.Index]==1){cue[h.Index]++;d.Audio.HorrorAt("taps",h.SoundPoint.position,.19f);}}return;}
    Elapsed+=Time.deltaTime;
@@ -124,7 +124,7 @@ namespace ServiceGameV2 {
     if(Elapsed>=strikeAt+1.25f){Phase=PursuitPhase.Caught;Elapsed=0;}return;
    }
    if(ForcedLook)d.Player.GlanceAt(Agent.transform.position+Vector3.up*1.2f,Elapsed>=1.05f);
-   if(Caught){if(Elapsed>3.4f){Captures++;int index=p.Index;if(index==4&&d.NightIndex==1&&d.Scenes)d.Scenes.BellCaught();ResetEncounter();d.RetryProperty(index);d.Player.RestoreApproach(p.Gate.position,p.Gate.eulerAngles.y);d.Say(d.IsFriendly(index)?ServiceScript.RetryAtGateServed:ServiceScript.RetryAtGate);if(d.Timecard)d.Timecard.Rewound();}return;}
+   if(Caught){if(Elapsed>3.4f){Captures++;int index=p.Index;if(index==4&&d.NightIndex==1&&d.Scenes)d.Scenes.BellCaught();if(index==1&&d.NightIndex<2&&d.Scenes)d.Scenes.ValeCaught();var others=OtherLights(p);ResetEncounter();foreach(var (l,on) in others)if(l)l.enabled=on;d.RetryProperty(index);d.Player.RestoreApproach(p.Gate.position,p.Gate.eulerAngles.y);d.Say(d.IsFriendly(index)?ServiceScript.RetryAtGateServed:ServiceScript.RetryAtGate);if(d.Timecard)d.Timecard.Rewound();}return;}
    if(p.Encounter==EncounterKind.LookAway){
     if(Elapsed<1){lastWalker=d.Scene.Walker.transform.position;return;}Phase=PursuitPhase.Chase;
     // Horizontal velocity is measured by the controller, independent of Shift, head bob and ground settling.
@@ -167,6 +167,17 @@ namespace ServiceGameV2 {
   // the way out is the other way, so it never stands between you and the stairs, but it does not give you any time either
   bool ShutRoomSpawn(ServiceProperty prop,out Vector3 at){at=Vector3.zero;var parts=prop.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("shut-bed")||t.name.StartsWith("shut-chest")).ToList();if(parts.Count==0)return false;
    var c=Vector3.zero;foreach(var t in parts)c+=t.position;c/=parts.Count;if(!NavMesh.SamplePosition(c,out var h,1.6f,NavMesh.AllAreas))return false;at=h.position;return true;}
+  // V30 (frame review: "Bell is only a near-black silhouette in the open doorway"): the hall light behind him stutters on
+  // as his door bangs open - warm, unsteady - so the doorway frames him; it dies away a few seconds into the run
+  Light backlight;public int Backlights {get;private set;} public bool BacklightOn=>backlight&&backlight.enabled;
+  System.Collections.IEnumerator Backlight(ServiceProperty p,float seconds){Backlights++;
+   if(!backlight){var o=new GameObject("V30 hall backlight");o.transform.SetParent(transform,false);backlight=o.AddComponent<Light>();backlight.type=LightType.Point;backlight.color=new Color(1f,.72f,.46f);backlight.range=9.5f;backlight.shadows=LightShadows.Soft;}
+   backlight.transform.position=p.OpeningCentre+p.Inward*2.4f+Vector3.up*2.1f;backlight.enabled=true;float t=0,peak=4.8f;
+   while(t<seconds+1.6f){t+=Time.deltaTime;float k=t<.35f?(d.Storm&&!d.Storm.FlashesEnabled?t/.35f:(UnityEngine.Random.value<.5f?0:1)):t<seconds?(.78f+.22f*Mathf.PerlinNoise(Time.time*9f,.3f))*(UnityEngine.Random.value<.03f?.15f:1f):1-(t-seconds)/1.6f;backlight.intensity=peak*Mathf.Clamp01(k);yield return null;}
+   backlight.intensity=0;backlight.enabled=false;}
+  // V30 (flow hunt): a capture relit every house - undoing the porch light gone out at Harrow's, the lamps after his watcher
+  System.Collections.Generic.List<(Light,bool)> OtherLights(ServiceProperty caught){var list=new System.Collections.Generic.List<(Light,bool)>();foreach(var h in d.Scene.Properties){if(h==caught)continue;
+   if(h.WindowLight)list.Add((h.WindowLight,h.WindowLight.enabled));if(h.PorchLight)list.Add((h.PorchLight,h.PorchLight.enabled));if(h.EncounterLights!=null)foreach(var e in h.EncounterLights)if(e)list.Add((e,e.enabled));}return list;}
   void Complete(){if(d.Story&&p)d.Story.Survived(p.Index);Phase=PursuitPhase.Escaped;Agent.isStopped=true;d.Audio.Pursuit(false);d.Audio.SilenceThreat();d.Scene.Entity.SetActive(false);}
   Vector3 CaptureFocus(){foreach(var animator in animators)if(animator&&animator.gameObject.activeInHierarchy)foreach(var bone in animator.GetComponentsInChildren<Transform>()){var name=bone.name.ToLowerInvariant();if(name=="head"||name.EndsWith(":head")||name.EndsWith("_head"))return bone.position;}return Agent.transform.position+Vector3.up*1.75f;}
   public void Catch(){if(!Active)return;Phase=PursuitPhase.Attack;Elapsed=0;impactPlayed=false;scared=false;Agent.isStopped=true;Agent.ResetPath();

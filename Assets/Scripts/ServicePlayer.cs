@@ -38,7 +38,7 @@ namespace ServiceGameV2
         public float LookBackAngle=>lookBack;
         float lookBack;
         public static float ResolveLookBack(bool running,bool car,bool blocked,bool left,bool right)=>!running||car||blocked||left==right?0:left?-155:155;
-        float LookBackTarget=>ResolveLookBack(Running,InCar,d.InputBlocked,d.IsSmoke?SmokeLookBack<0:Keyboard.current!=null&&Keyboard.current[Key.Q].isPressed,d.IsSmoke?SmokeLookBack>0:Keyboard.current!=null&&Keyboard.current[Key.E].isPressed);
+        float LookBackTarget=>ResolveLookBack(Running,InCar,d.InputBlocked,d.IsSmoke?SmokeLookBack<0:Keyboard.current!=null&&Keyboard.current[Key.Q].isPressed,d.IsSmoke?SmokeLookBack>0:Keyboard.current!=null&&Keyboard.current[Key.E].isPressed&&!d.HasUseTarget); /* V30: E at a door while sprinting knocks */
         public bool InteractionSuppressed=>LookBackTarget!=0||Mathf.Abs(lookBack)>1;
         // V22: stamina - see Sources/V22/patch_stamina.py. Running = Shift with forward input; Sprinting = running with breath.
         public const float SprintSpeed=5.5f,WindedSpeed=3.8f,WalkSpeed=3.25f,CrouchSpeed=1.55f; // V27: out of breath is a stagger, not a sprint ("when you run out of breath you can still sprint??")
@@ -94,7 +94,7 @@ namespace ServiceGameV2
             {
                 yaw = Mathf.Clamp(yaw, -100, 100);
                 s.View.transform.localRotation = Quaternion.Euler(Mathf.Clamp(pitch,-35,48)+11, yaw, 0);
-                if (Pressed(Key.Space)) StartEngine();
+                if (Pressed(Key.Space) && Time.frameCount != d.ResumedFrame) StartEngine();
                 UpdateGauges();
                 float throttle = d.IsSmoke ? SmokeThrottle : Axis(Key.S, Key.W);
                 if (Mathf.Abs(throttle) > .1f && !EngineRunning && !IsStarting) StartEngine();

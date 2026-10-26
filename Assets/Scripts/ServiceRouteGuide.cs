@@ -33,7 +33,7 @@ namespace ServiceGameV2 {
    Target=NextStop();ToCar=false;
    // V21: at the door of (or inside) a house still on the docket, visited out of order, that house is the one being
    // guided; anywhere else the docket order stands (so walking past a drive does not flip the line back and forth)
-   if(!inCar&&Target>=0){float best=float.MaxValue;foreach(var e in d.Docket){if(e.Result!=ServiceResult.Pending)continue;var h=d.Property(e.Property);if(!h||!h.Door)continue;
+   if(!inCar&&Target>=0){float best=float.MaxValue;foreach(var e in d.Docket){if(e.Result!=ServiceResult.Pending)continue;if(e.Property==2&&d.NightIndex==2&&d.ResultAt(1)==ServiceResult.Pending)continue; /* V30: home waits for Vale */var h=d.Property(e.Property);if(!h||!h.Door)continue;
      float dist=Vector3.Distance(me,h.Door.position);if((h.InteriorBounds.Contains(me+Vector3.up*.3f)||dist<6)&&dist<best){best=dist;Target=e.Property;}}}
    if(Target!=lastTarget){lastTarget=Target;saidApproach=saidMissed=-1;}
    var look=d.Scene.View.transform.forward;
@@ -52,16 +52,18 @@ namespace ServiceGameV2 {
    // on foot anywhere else, the way on is the car
    if(!inCar){ToCar=true;Direction="BACK TO THE CAR"+Tail(Bearing(me,look,car.position));return;}
    var spot=p.ApproachRoute!=null&&p.ApproachRoute.Length>0?p.ApproachRoute[0]:p.Door.position;
-   Direction=Heading(me,car.forward,p.RoadDistance,p.RoadSide,true,spot);
+   bool inDrive=p.ApproachRoute!=null&&p.ApproachRoute.Length>1&&Vector3.Dot(me-p.ApproachRoute[0],p.ApproachRoute[1]-p.ApproachRoute[0])>0&&Vector3.Distance(me,p.ApproachRoute[0])<ServiceRoadCorridor.PullOff+3f;
+   Direction=inDrive?"THIS DRIVE  ·  PARK AND WALK UP":Heading(me,car.forward,p.RoadDistance,p.RoadSide,true,spot); /* V30 (world hunt) */
    float sCar=Along(me,out var tan);float cAlong=Vector3.Dot(car.forward,tan);float ahead=(p.RoadDistance-sCar)*Mathf.Sign(cAlong);
-   if(Mathf.Abs(p.RoadDistance-sCar)<38)wasNear=Target; // V28: "went past it" even when another line was on screen as it went by
+   if(Mathf.Abs(p.RoadDistance-sCar)<38){if(wasNear!=Target)nearSign=Mathf.Sign(p.RoadDistance-sCar);wasNear=Target;} // V28: "went past it" even when another line was on screen as it went by
    if(d.Busy||d.Horror.Active||(d.Dialogue&&d.Dialogue.Active)||!string.IsNullOrEmpty(d.Notice)||Mathf.Abs(cAlong)<.45f)return;
    if(saidApproach!=Target&&ahead>4&&ahead<38){saidApproach=Target;d.Say(Approach(Target));}
-   else if(saidMissed!=Target&&wasNear==Target&&ahead<-22&&d.Player.Speed>2){saidMissed=Target;d.Say("Went past it. "+Address[Target].Split(' ')[0]+" was back there.");}
+   else if(saidMissed!=Target&&wasNear==Target&&Mathf.Sign(p.RoadDistance-sCar)!=nearSign&&ahead<-22&&d.Player.Speed>2){saidMissed=Target;d.Say("Went past it. "+Address[Target].Split(' ')[0]+" was back there.");}
   }
   // V28 ("direction don't indicate when you face opposite way"): which way to go is read from where the car's nose (or
   // your face, on foot) actually points - along the road toward the stop, across it (which way to pull out), or away.
   // A little stickiness so the line does not flicker on a slow three-point turn or a glance round.
+  float nearSign=1f;
   string Heading(Vector3 me,Vector3 forward,float targetS,int side,bool house,Vector3 spot){
    float sMe=Along(me,out var tan);forward.y=0;forward=forward.sqrMagnitude<1e-4f?tan:forward.normalized;float gap=targetS-sMe;
    if(Mathf.Abs(gap)<12)return (house?"THIS DRIVE  ·  ":"THE DEPOT  ·  ")+Bearing(me,forward,spot);

@@ -44,7 +44,7 @@ namespace ServiceGameV2 {
    var c=d.Audio.Pool(voice);if(c){cry.clip=c;cry.pitch=pitch;cry.volume=1;cry.Play();}
    var s=d.Audio.Pool("reveal");if(s){sting.pitch=1;sting.PlayOneShot(s,1f);}var sh=d.Audio.Pool("shock");if(sh)sting.PlayOneShot(sh,.9f);
    var g=d.Audio.Pool("growl");if(g){under.clip=g;under.pitch=pitch*.92f;under.volume=.95f;under.Play();}
-   flash.color=new Color(1,1,1,.55f);black.color=new Color(0,0,0,0);Glitch=.9f;
+   bool calm=d&&d.Storm&&!d.Storm.FlashesEnabled; /* V30: the FLASHES option holds for the jumpscare too */flash.color=new Color(1,1,1,calm?0:.55f);black.color=new Color(0,0,0,0);Glitch=calm?.45f:.9f;
    // the torch is too strong at half a metre (it washed the face out to white): down to a glow while it is on you
    torch=d.Scene.Flashlight;torchWas=torch?torch.intensity:0;if(torch)torch.intensity=torchWas*.12f;
    StartCoroutine(Run());}
@@ -68,8 +68,8 @@ namespace ServiceGameV2 {
   public void Finish(bool keepBlack){if(!Playing)return;StopAllCoroutines();Playing=false;cutting=false;cry.Stop();under.Stop();Glitch=0;RestoreView();face.enabled=false;if(torch&&Playing==false&&torchWas>0)torch.intensity=torchWas;flash.color=new Color(1,1,1,0);if(!keepBlack)black.color=new Color(0,0,0,0);
    LetGo();}
   public void ResetAll(){Finish(false);black.color=new Color(0,0,0,0);}
-  void LateUpdate(){
-   if(!Playing||cutting||!fig||!cam)return;
+  void LateUpdate(){if(canvas)canvas.enabled=!(d&&d.Phase==ServicePhase.Paused); /* V30: not over the pause menu, and still while paused */
+   if(!Playing||cutting||!fig||!cam||(d&&d.Phase==ServicePhase.Paused))return;
    float t=Time.time-start;
    // the view: a hard jolt that settles a little, a tight punch in, a roll
    float amp=Mathf.Lerp(.055f,.02f,Mathf.Clamp01(t/length));
@@ -81,7 +81,7 @@ namespace ServiceGameV2 {
    var want=cam.position+cam.forward*gap-cam.up*dropBy;var mover=head.IsChildOf(fig)?fig:Top(head); /* a creature's head bone sits at the base of its skull: its face goes in the middle */var delta=want-head.position;float pull=Mathf.Clamp01(t/.07f);mover.position+=delta*(t<.07f?pull*.6f:1f);
    FaceGap=Vector3.Distance(head.position,cam.position);Pin=$"fig {fig.name} at {fig.position:F2} head {head.name} at {head.position:F2} want {want:F2} agent {(agent?agent.enabled+"/"+agent.updatePosition:"none")} t {t:F2} under fig {head.IsChildOf(fig)} mover {mover.name}";
    // the white hit fades; the face light stutters
-   flash.color=new Color(1,1,1,Mathf.Max(0,.55f-t*6f));face.intensity=t<.08f?3.2f:Random.value<.15f?.5f:2.1f;Glitch=t<.15f?.9f:.42f+Random.value*.18f;
+   bool calm=d&&d.Storm&&!d.Storm.FlashesEnabled;flash.color=new Color(1,1,1,calm?0:Mathf.Max(0,.55f-t*6f));face.intensity=calm?2.1f:t<.08f?3.2f:Random.value<.15f?.5f:2.1f;Glitch=(t<.15f?.9f:.42f+Random.value*.18f)*(calm?.5f:1f);
    LastPeak=Mathf.Max(LastPeak,cry.isPlaying?cry.volume:0);
   }
  }

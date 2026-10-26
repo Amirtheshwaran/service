@@ -19,7 +19,7 @@ namespace ServiceGameV2 {
   public bool Chasing {get;private set;} public bool Escaped {get;private set;} public int Catches {get;private set;} public float Closest {get;private set;}=99;
   public float Speed=>speed;public Vector3 Position=>walter?walter.transform.position:Vector3.zero;
   public void Initialize(ServiceDirector director){d=director;}
-  public void ResetForShift(){Chasing=false;Escaped=false;Closest=99;corners=new Vector3[0];}
+  public void ResetForShift(){StopAllCoroutines();Focusing=false;Chasing=false;Escaped=false;Closest=99;corners=new Vector3[0];}
   public void Begin(ServiceResidents r){residents=r;walter=r?r.Correll:null;if(!walter)return;r.Release(0);r.Hold(0,true);Chasing=true;Escaped=false;speed=.9f;Closest=99;repath=0;corners=new Vector3[0];holdUntil=Time.time+Stare;animState=null;anim=null;
    d.Audio.Pursuit(true);if(d.Dread)d.Dread.Pulse(.6f);if(d.Player)d.Player.GiveAdrenaline(.7f);}
   void Update(){
@@ -43,6 +43,11 @@ namespace ServiceGameV2 {
   // V27: he gets you - his face in yours (the jumpscare), then the epilogue
   void Caught(){Chasing=false;Catches++;d.Audio.Pursuit(false);Play("Run",1.1f);
    d.EndWithScare(ServiceScript.EndingWalter,walter.transform,"roar",.9f);}
-  void End(bool escaped){Chasing=false;Escaped=escaped;d.Audio.Pursuit(false);if(walter)Play("Idle",1);if(escaped){d.Say(ServiceScript.WalterEscaped);if(d.Story)d.Story.Survived(0);}}
+  // V30 (frame review: "watching me" with nobody on screen): from the car your eyes go to him a moment, if he is ahead
+  public bool Focusing {get;private set;} public int Watches {get;private set;}
+  System.Collections.IEnumerator Watched(){if(!walter||(d.IsSmoke&&!d.IsTour)||!d.Player.InCar)yield break;var seat=d.Scene.DriverSeat;var head=walter.transform.position+Vector3.up*1.6f;
+   var local=seat?seat.InverseTransformDirection(head-d.Scene.View.transform.position):Vector3.forward;if(Mathf.Abs(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg)>95f)yield break;
+   Watches++;Focusing=true;float t=0;while(t<1.6f&&d.Player.InCar){t+=Time.deltaTime;d.Player.FocusOn(walter.transform.position+Vector3.up*1.6f,1-Mathf.Exp(-Time.deltaTime*4f));yield return null;}Focusing=false;}
+  void End(bool escaped){Chasing=false;Escaped=escaped;d.Audio.Pursuit(false);if(walter)Play("Idle",1);if(escaped){d.Say(ServiceScript.WalterEscaped);StartCoroutine(Watched());if(d.Story)d.Story.Survived(0);}}
  }
 }

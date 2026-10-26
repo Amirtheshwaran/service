@@ -43,7 +43,8 @@ namespace ServiceGameV2 {
    bool rolling=playing&&d.Player.InCar&&d.Player.Speed>.3f;
    if(rolling&&!roadAudio.isPlaying)roadAudio.Play();else if(!rolling)roadAudio.Stop();roadAudio.volume=Mathf.Clamp01(d.Player.Speed/14)*.12f;
    if(mirror){mirror.enabled=playing&&d.Player.InCar;mirror.backgroundColor=RenderSettings.fogColor;}
-   radio.volume=Mathf.MoveTowards(radio.volume,playing&&RadioOn?(d.Player.InCar?.22f:.1f)*RadioVolume:0,Time.unscaledDeltaTime);
+   bool threat=d.Horror.Active||d.Horror.Caught||(d.Scare&&d.Scare.Playing)||(d.Walter&&d.Walter.Chasing); /* V30 */
+   radio.volume=Mathf.MoveTowards(radio.volume,playing&&RadioOn&&!threat?(d.Player.InCar?.22f:.1f)*RadioVolume:0,Time.unscaledDeltaTime*(threat?4f:1f));
    if(!playing||!d.Player.InCar||d.InputBlocked)return;var k=Keyboard.current;if(k!=null){if(k[Key.V].wasPressedThisFrame)ToggleRadio();if(k[Key.B].wasPressedThisFrame)NextStation();}
   }
   void OnDestroy(){if(image){image.Release();Destroy(image);}if(mirrorMaterial)Destroy(mirrorMaterial);}

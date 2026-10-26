@@ -135,7 +135,7 @@ namespace ServiceGameV2 {
     var target=p.Door.position+o*3f+lawn*28f;if(Physics.Raycast(p.Door.position+o*3f+Vector3.up*1.2f,lawn,12f,~((1<<8)|(1<<9)),QueryTriggerInteraction.Ignore))target=p.Door.position+o*3f-lawn*28f;
     t=Time.time+16;while(Time.time<t&&d.Horror.ReturnAmbushes==am){d.Player.SmokeFace(target+Vector3.up*1.5f);d.Player.SmokeWalk=Vector2.up;yield return null;}d.Player.SmokeWalk=Vector2.zero;
     DriveProgress25(p,d.Scene.Walker.transform.position,out float lat);
-    Require(d.Horror.ReturnAmbushes==am+1,"Bell's night-two ambush comes when you leave across the lawn too ("+lat.ToString("F1")+" m off the drive; "+d.Horror.ReturnState+")");d.Horror.ResetEncounter();}
+    Require(d.Horror.ReturnAmbushes==am+1&&d.Horror.BacklightOn,"Bell's night-two ambush comes when you leave across the lawn too, the hall light behind him on ("+lat.ToString("F1")+" m off the drive; "+d.Horror.ReturnState+")");d.Horror.ResetEncounter();}
    // -- the blink: night one, on Morrow's landing, someone is standing at the desk
    {d.BeginShift(0);d.PaperOpen=false;yield return null;var p=d.Property(5);int shows=d.Blink.Shows;var desk=p.TableApproach.position;Vector3 spot=desk;bool ok=false;
     var path=new UnityEngine.AI.NavMeshPath();
@@ -335,6 +335,8 @@ namespace ServiceGameV2 {
    {d.BeginShift(0);d.PaperOpen=false;yield return null;yield return WaitFor(()=>d.Scenes.LastPager==ServiceScript.Pager0,16f);Require(d.Scenes.LastPager==ServiceScript.Pager0,"Night one: St. Brigid's pages you about Sofia");}
    // -- the last house: the page, the dark, her - and the jumpscare, then the ending
    {ServiceBlink.QuietInTests=true;d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(2);int fin=d.Scenes.Finales,plays=d.Scare.Plays; // V29: June has her own tests
+    {int f0=d.Scenes.Finales;yield return Knock26(p);if(d.Life)d.Life.OpenDoor(p,true);yield return Leave26(p);Require(d.ResultAt(2)==ServiceResult.Pending&&d.Scenes.Finales==f0,"Night three: home waits - the papers do not go down at 1 County Route 9 while Vale's is still on the docket");}
+    d.Docket.Find(e=>e.Property==1).Result=ServiceResult.Served;d.BeginShift(2);d.PaperOpen=false;d.Docket.Find(e=>e.Property==1).Result=ServiceResult.Served;yield return null;
     yield return Knock26(p);if(d.Life)d.Life.OpenDoor(p,true);yield return Leave26(p);ServiceBlink.QuietInTests=false;
     yield return WaitFor(()=>d.Scare.Plays>plays,45f);yield return new WaitForSeconds(.2f);yield return Shot("v27-finale-jumpscare");
     Require(d.Scenes.Finales==fin+1&&d.Scare.Plays==plays+1&&d.Scenes.LastPager.Contains("passed away")&&d.Scenes.Summons>=1,"1 County Route 9: the summons, the last page, the dark, and the jumpscare");
@@ -397,6 +399,7 @@ namespace ServiceGameV2 {
   // ---- V29: the story made plain (notes, recaps, the glance at each paper, who it was, June), night three harder, the
   //      night-one hints and a night started the way a player starts it
   static bool ReportButton()=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Any(b=>b.gameObject.activeInHierarchy&&b.name=="Continue to the next shift");
+  static bool AnyButton(string n)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).Any(b=>b.gameObject.activeInHierarchy&&b.name==n);
   static bool HudHas(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text.Contains(s));
   static bool HudText(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text==s);
   IEnumerator V29(){
@@ -453,6 +456,12 @@ namespace ServiceGameV2 {
     if(t){d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);for(int k=0;k<4&&!d.Scenes.CanReadPage;k++){yield return Face(t.position);yield return null;}yield return null;yield return null;read=HudHas("Read his notes");
      yield return Face(p.DeliveryPoint.position);yield return null;yield return null;desk=d.NearbyDoor()==3&&HudHas("Leave the notice");got=UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Where(x=>x.gameObject.activeInHierarchy&&x.text.Contains("Leave the notice")).Select(x=>x.text).FirstOrDefault()??"";yield return Shot("v29-sermon-prompt");}
     Require(read&&desk,"Harrow's, night two: aimed at his sermon you are offered a read; aimed at the place for the papers you are offered the notice ('"+got+"')");}
+   // -- V30: while the watcher comes down Harrow's hall (the build-up) his sermon cannot be opened - it started under the page
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(3);var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");bool during=false,noRead=false,began=false;
+    d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);yield return Leave26(p);
+    yield return WaitFor(()=>d.Scenes.BuildingUp,4f);during=d.Scenes.BuildingUp;if(t){yield return Face(t.position);yield return null;noRead=!d.Scenes.CanReadPage;}
+    yield return WaitFor(()=>d.Horror.Active,10f);began=d.Horror.Active&&!d.Scenes.PageOpen;d.Horror.ResetEncounter();
+    Require(during&&noRead&&began,"Harrow's, night two: while it comes down the hall his sermon cannot be opened, and the watcher never starts under a page (build-up "+during+", no read "+noRead+", began clear "+began+")");}
    // -- and the sermon is not there on night one
    {d.BeginShift(0);d.PaperOpen=false;yield return null;var t=d.Scene.GetComponentsInChildren<Transform>(true).FirstOrDefault(x=>x.name=="V28 readable \u2014 harrow-sermon");
     Require(t&&!t.gameObject.activeInHierarchy,"Harrow's sermon notes are only there on night two");}
@@ -496,6 +505,14 @@ namespace ServiceGameV2 {
     d.BeginShift(2);d.PaperOpen=false;yield return null;int r1=b.Route9Shows;d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.3f);d.Player.SmokePlaceWalker(p.OpeningCentre+p.Inward*1.6f);yield return new WaitForSeconds(.3f);yield return FaceAt(p.InteriorBounds.center+Vector3.up*1.4f,.4f);
     yield return WaitFor(()=>b.Route9Shows>r1,8f);d.Docket.Find(e=>e.Property==2).Result=ServiceResult.LeftAtDoor;yield return new WaitForSeconds(1.4f);bool aside=b.Route9Shows==r1+1&&!b.Running&&!b.FigureShown&&!d.Busy;
     Require(was&&stopped&&aside,"June: quit to the title mid-scene and she, her music and the hold all stop; papers already down when she would show and she steps aside, letting go (title "+was+"/"+stopped+", aside "+aside+")");d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30: every line he says (or that is said to him on screen) fits the subtitle box - two lines at most, nothing spilling
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;var lines=new System.Collections.Generic.List<(string,string)>();
+    foreach(var f in typeof(ServiceScript).GetFields(System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Static)){string n=f.Name;
+     if(n.StartsWith("Read")||n.Contains("Note")||n.StartsWith("Ending")||n.Contains("Summons")||n.StartsWith("Pager")||n.StartsWith("Intro")||n.StartsWith("Recap")||n=="BellPage"||n.StartsWith("Doorstep"))continue;
+     var v=f.GetValue(null);if(v is string s1){if(s1.Length>0&&!s1.Contains("\n"))lines.Add((n,s1));}else if(v is string[] arr){for(int k=0;k<arr.Length;k++)if(!string.IsNullOrEmpty(arr[k])&&!arr[k].Contains("\n"))lines.Add((n+"["+k+"]",arr[k]));}}
+    for(int i=0;i<6;i++){var pt=ServiceScript.For(i);if(pt==null)continue;foreach(var (n,s2) in new[]{("Inside",pt.Inside),("Reveal",pt.Reveal),("Death",pt.Death)})if(!string.IsNullOrEmpty(s2))lines.Add(("p"+i+"."+n,s2));if(pt.Arrival!=null)for(int k=0;k<pt.Arrival.Length;k++)lines.Add(("p"+i+".Arrival["+k+"]",pt.Arrival[k]));}
+    var over=new System.Collections.Generic.List<string>();float worst=0;foreach(var (n,s3) in lines){float h=d.HUD.SubtitleHeight(s3);worst=Mathf.Max(worst,h);if(h>80f)over.Add(n+" ("+h.ToString("F0")+")");}yield return null;
+    Require(lines.Count>100&&over.Count==0,"Every line he says fits the subtitle box ("+lines.Count+" lines, tallest "+worst.ToString("F0")+" of 78"+(over.Count>0?"; too tall: "+string.Join(", ",over):"")+")");}
    // -- every page in the game fits its paper (nothing cut off the bottom, at a size you can read)
    {d.BeginShift(0);d.PaperOpen=false;yield return null;var bad=new System.Collections.Generic.List<string>();int smallest=99;
     foreach(var (name,text,typed) in new[]{("photo",ServiceScript.ReadHarrowPhoto,false),("letter",ServiceScript.ReadValeLetter,false),("bulletin",ServiceScript.ReadMorrowBulletin,true),("sermon",ServiceScript.ReadHarrowSermon,false),("clipping",ServiceScript.ReadValeClipping,true),("bell",ServiceScript.BellPage,false),("summons",ServiceScript.FinaleSummons,true)}){
@@ -508,16 +525,21 @@ namespace ServiceGameV2 {
     string top=d.HUD.NotesRightText;bool newest=top.StartsWith("- "+ServiceStory29.Text("face"))&&top.Contains(ServiceStory29.Text("sister"));bool all=ServiceScript.Notes29.All(e=>(top+d.HUD.NotesEarlierText).Contains(e.Substring(e.IndexOf('|')+1)));d.PaperOpen=false;
     Require(fit&&all&&newest&&n==ServiceScript.Notes29.Length&&size>=11,"All "+n+" notes are on the cards, every word, at a readable size - the newest (It's June, Dad's sister) at the top beside the docket (size "+size+", "+d.HUD.NotesOnRight+" beside the docket, fit "+fit+", all "+all+", newest "+newest+")");st.ResetRoute();}
    // -- a chapter picked from the title starts from its own night's notes and leaves the saved route's notes alone
-   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;st.Unlock("stairs",true);string saved=PlayerPrefs.GetString("SERVICE.test.notes29","");
+   {st.ResetRoute();d.BeginShift(0);d.PaperOpen=false;st.Unlock("stairs",true);st.Commit();string saved=PlayerPrefs.GetString("SERVICE.test.notes29","");
     d.StartChapter(2);d.PaperOpen=false;yield return null;bool chapter=d.NightIndex==2&&st.Knows("home")&&st.Knows("cellar")&&!st.Knows("stairs");st.Unlock("face",true);bool kept=PlayerPrefs.GetString("SERVICE.test.notes29","")==saved;
     d.StartChapter(0);d.PaperOpen=false;yield return null;bool one=st.Known.Count==2&&!st.Knows("face");
     PlayerPrefs.SetInt("SERVICE.test.night",1);d.ContinueRoute();d.PaperOpen=false;yield return null;bool back=st.Knows("stairs")&&!st.Knows("face")&&!st.Knows("home");
-    d.StartChapter(0);d.PaperOpen=false;st.Unlock("five",true);foreach(var entry in d.Docket)entry.Result=ServiceResult.Served;d.Player.TeleportCar(new Vector3(-10,.08f,0),Quaternion.identity);d.Player.EnterCar();d.Player.StopEngine();yield return null;bool filed=d.TryFinishShift();
-    yield return WaitFor(()=>!d.Timecard.CardUp,60f);bool committed=PlayerPrefs.GetString("SERVICE.test.notes29","").Contains("five");d.BeginShift(0);d.PaperOpen=false;
-    Require(filed&&committed,"A chapter's report replaces the route save - and its notes go with it, so CONTINUE matches");
+    d.StartChapter(0);d.PaperOpen=false;st.Unlock("five",true);foreach(var entry in d.Docket)entry.Result=ServiceResult.Served;d.Player.TeleportCar(new Vector3(-10,.08f,0),Quaternion.identity);d.Player.EnterCar();d.Player.StopEngine();yield return null;int night0=PlayerPrefs.GetInt("SERVICE.test.night",-1);bool filed=d.TryFinishShift();
+    yield return WaitFor(()=>!d.Timecard.CardUp,60f);bool routeKept=!PlayerPrefs.GetString("SERVICE.test.notes29","").Contains("five")&&PlayerPrefs.GetInt("SERVICE.test.night",-1)==night0;d.BeginShift(0);d.PaperOpen=false;
+    Require(filed&&routeKept,"A chapter's report leaves the saved route as it was - its night and its notes ('Your saved route is kept')");
     Require(chapter&&kept&&one&&back,"A chapter starts from its own night's notes and leaves the saved route's notes as they were; continuing the route brings them back (chapter "+chapter+", kept "+kept+", night one "+one+", back "+back+")");st.ResetRoute();}
    {d.BeginShift(0);d.PaperOpen=false;yield return null;d.Player.SmokePlaceWalker(d.Property(0).Gate.position);yield return new WaitForSeconds(.3f);st.Unlock("photo");yield return null;yield return null;
     bool foot=HudText(ServiceScript.NotesUpdatedFoot);yield return Shot("v29-notes-toast-foot");Require(foot,"On foot the notes line says Tab is in the car");st.ResetRoute();}
+   // -- V30: a restarted night forgets what was not filed; night one restarted drops Walter's branch; the clipboard's buttons wait for the card
+   {st.ResetRoute();d.BeginShift(1);d.PaperOpen=false;yield return null;st.Unlock("five",true);d.RestartNight();d.PaperOpen=false;yield return null;bool forgot=!st.Knows("five");
+    d.CorrellBranch=true;d.BeginShift(0);d.Timecard.Card("x","y",2.5f,true,null);yield return null;yield return null;bool branch=!d.CorrellBranch;bool hidden=d.Timecard.CardUp&&!AnyButton("CLOSE  (TAB)")&&!AnyButton("END THE ROUTE EARLY");
+    yield return WaitFor(()=>!d.Timecard.CardUp,30f);yield return null;yield return null;bool live=AnyButton("CLOSE  (TAB)");d.PaperOpen=false;
+    Require(forgot&&branch&&hidden&&live,"A restarted night forgets notes not yet filed; restarting night one drops Walter's branch; the clipboard's buttons are not live under the night card (forgot "+forgot+", branch "+branch+", hidden "+hidden+", live "+live+")");}
    // -- the summons says what each household did
    {var s=ServiceScript.FinaleSummons;Require(s.Contains("sister of THOMAS LOWELL")&&ServiceScript.FinaleSummonsThought.Contains("Dad"),"The summons, which every player reads, says June was Dad's sister");
     Require(s.Contains("HARROW, who held the lamp")&&s.Contains("BELL, who carried her down")&&s.Contains("VALE, who shut the door")&&s.Contains("MORROW, who scrubbed the floor")&&s.Contains("CORRELL, who kept the gate shut"),"The summons says what each household did");}

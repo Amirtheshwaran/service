@@ -28,7 +28,8 @@ namespace ServiceGameV2 {
   Button Action(Rect r,string caption,System.Action action,bool prominent=false,Transform parent=null){var t=Area(caption,r,parent);var image=t.gameObject.AddComponent<Image>();image.color=Color.clear;var b=t.gameObject.AddComponent<Button>();var text=Label(new Rect(0,0,r.width,r.height),caption,prominent?27:20,null,t);b.targetGraphic=text;var colors=b.colors;colors.normalColor=white;colors.highlightedColor=Color.white;colors.selectedColor=new Color(1,.8f,.53f);colors.pressedColor=accent;colors.fadeDuration=.13f;b.colors=colors;b.onClick.AddListener(()=>{action();last="";});if(!firstButton)firstButton=b;return b;}
   void Rule(float x,float y,float w,Color? color=null){Block(new Rect(x,y,w,1),color??new Color(.23f,.29f,.28f));}
   void Line(Vector2 a,Vector2 b,float width,Color color){var t=Block(new Rect(a.x,a.y,Vector2.Distance(a,b),width),color).rectTransform;t.pivot=new Vector2(0,.5f);t.localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(b.y-a.y,b.x-a.x)*Mathf.Rad2Deg);}
-  string Context(){if(d.Busy||d.Horror.Caught||(d.Scenes&&d.Scenes.FinaleRunning))return ""; /* V29 (frame review): no "Close the door" over her face in the finale */if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":"E   Leave vehicle     /     Space   Ignition"):"";
+  string Context(){if(d.Busy||d.Horror.Caught||(d.Scenes&&d.Scenes.FinaleRunning))return ""; /* V29 (frame review): no "Close the door" over her face in the finale */if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":d.Player.EngineRunning?"E   Leave vehicle":"E   Leave vehicle     /     Space   Ignition"):"";
+   if(d.Horror.Active)return d.CanEnterCar?"E   Enter vehicle":""; // V30: in a chase the papers and doors wait (E did nothing there)
    noteTarget=-1;
    if(d.CanEnterCar)return "E   Enter vehicle";
    if(d.NoteOpen>=0)return "E   Stop reading";
@@ -63,7 +64,7 @@ namespace ServiceGameV2 {
    var p=d.Player;bool show=d.Phase==ServicePhase.Playing&&p&&!p.InCar&&!d.PaperOpen&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Timecard&&d.Timecard.Blocking)&&!(d.Dialogue&&d.Dialogue.Active);
    float st=p?Mathf.Clamp01(p.Stamina):1;if(p&&(st<.995f||p.Running))staminaBusy=Time.unscaledTime;
    float target=!show?0:Time.unscaledTime-staminaBusy<2f?1f:.38f;
-   staminaGroup.alpha=Mathf.MoveTowards(staminaGroup.alpha,target,Time.unscaledDeltaTime*(target>staminaGroup.alpha?5f:1.5f));
+   staminaGroup.alpha=Mathf.MoveTowards(staminaGroup.alpha,target,Time.unscaledDeltaTime*(target>staminaGroup.alpha?5f:p&&p.InCar?8f:1.5f));
    staminaFill.rectTransform.sizeDelta=new Vector2(188*st,4);
    bool winded=p&&p.Winded;staminaFill.color=winded?new Color(.86f,.24f,.2f,.75f+.25f*Mathf.Sin(Time.unscaledTime*9f)):st<.3f?new Color(.95f,.72f,.42f,.95f):new Color(1,1,1,.92f);
    staminaLabel.text=winded?"OUT OF BREATH":"STAMINA";}
@@ -105,7 +106,7 @@ namespace ServiceGameV2 {
    Action(new Rect(82,419,340,40),"Settings",()=>options=true);if(d.HasSavedRoute)Action(new Rect(82,472,340,40),"New route",()=>confirmNew=true);
    Action(new Rect(82,d.HasSavedRoute?525:472,340,40),"Quit game",()=>Application.Quit());Label(new Rect(82,646,330,30),"A notice must reach every door.",16,muted);
   }
-  void Pause(){if(options){Settings();return;}Shade(.85f);Label(new Rect(95,98,620,65),"Paused",48);Label(new Rect(98,172,500,30),"Evening route  /  "+d.Date.ToLowerInvariant(),18,muted);Rule(98,234,68,accent);
+  void Pause(){if(options){Settings();return;}if(d.Timecard&&d.Timecard.Blocking)Block(new Rect(-1000,-1000,3280,2720),Color.black);Shade(.85f);Label(new Rect(95,98,620,65),"Paused",48);Label(new Rect(98,172,500,30),"Evening route  /  "+d.Date.ToLowerInvariant(),18,muted);Rule(98,234,68,accent);
    Action(new Rect(98,279,360,45),"Return to shift",()=>d.Resume(),true);Action(new Rect(98,343,360,40),"Settings",()=>options=true);Action(new Rect(98,400,360,40),"Restart current shift",()=>d.BeginShift(d.NightIndex));Action(new Rect(98,457,360,40),"Return to title",()=>d.Title());Label(new Rect(98,639,670,28),"Progress is saved when a shift report is filed.",17,muted);
   }
   void Setting(float y,string caption,float value,float min,float max,System.Action<float> change,string format){Label(new Rect(95,y,280,30),caption,19);var number=Label(new Rect(424,y,105,30),format=="%"?Mathf.RoundToInt(value/max*100)+"%":value.ToString("0.00"),17,muted);number.alignment=TextAnchor.MiddleRight;
@@ -131,10 +132,12 @@ namespace ServiceGameV2 {
     Block(new Rect(366,y+80,548,1),new Color(.62f,.68f,.78f));}
    var foot=Label(new Rect(366,640,548,40),d.AllResolved?"All visits recorded. Back to the depot.":"E  knock     R  leave the papers     U  unable to serve",13,faded,null,true);
    Notes();
-   Action(new Rect(40,600,260,36),"CLOSE  (TAB)",()=>{d.PaperOpen=false;d.SetCursor();});Action(new Rect(40,646,260,36),"END THE ROUTE EARLY",()=>d.RequestEarlyFinish());
+   if(!(d.Timecard&&d.Timecard.CardUp)){Action(new Rect(40,600,260,36),"CLOSE  (TAB)",()=>{d.PaperOpen=false;d.SetCursor();});Action(new Rect(40,646,260,36),"END THE ROUTE EARLY",()=>d.RequestEarlyFinish());} // V30: not live under the card
   }
   // V29: what he knows so far, in his hand, on a card beside the docket - written in as he learns it
   public int NotesShown {get;private set;} Text notesBody,notesEarlier;public int NotesOnRight {get;private set;}
+  public float SubtitleHeight(string s){var t=Label(new Rect(205,568,870,78),s,20);var r=t.rectTransform.rect;var gs=t.GetGenerationSettings(new Vector2(r.width,0));gs.verticalOverflow=VerticalWrapMode.Overflow;
+   float h=new TextGenerator().GetPreferredHeight(s,gs)/Mathf.Max(.01f,t.pixelsPerUnit);t.gameObject.SetActive(false);Destroy(t.gameObject);return h;} /* V30: every line he says fits its box */
   public bool NotesFit=>FitsAtMin(notesBody)&&(!notesEarlier||FitsAtMin(notesEarlier));
   // V29 (review): does every word fit its box at the smallest size best fit may use (the visible-character count could not tell)
   public static bool FitsAtMin(Text t){if(!t||string.IsNullOrEmpty(t.text))return false;var r=t.rectTransform.rect;var gs=t.GetGenerationSettings(new Vector2(r.width,0));gs.resizeTextForBestFit=false;
@@ -193,7 +196,7 @@ namespace ServiceGameV2 {
    }
    else if(!string.IsNullOrEmpty(d.Notice)&&!d.Horror.Caught&&!(d.Scenes&&d.Scenes.PageOpen)){
     bool posted=d.Notice.Contains("\n");
-    if(posted){Block(new Rect(298,399,684,230),panel);Rule(322,419,636,accent);Label(new Rect(328,433,624,178),d.Notice,22).alignment=TextAnchor.MiddleLeft;}
+    if(posted){Block(new Rect(298,399,684,230),new Color(panel.r*.6f,panel.g*.6f,panel.b*.6f,.97f));Rule(322,419,636,accent);Label(new Rect(328,433,624,178),d.Notice,22).alignment=TextAnchor.MiddleLeft;}
     else{var said=Shade(Label(new Rect(205,568,870,78),d.Notice,20,d.NoticeIsAction?new Color(.66f,.73f,.82f,.95f):(Color?)null));said.alignment=TextAnchor.MiddleCenter;if(d.NoticeIsAction)said.fontStyle=FontStyle.Italic;}
    }
    if(d.Horror.Phase==PursuitPhase.Attack){contactShade=Block(new Rect(-1000,-1000,3280,2720),Color.clear);}

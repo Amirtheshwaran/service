@@ -97,8 +97,8 @@ namespace ServiceGameV2
             if(ambience != null) ambience.volume = Mathf.MoveTowards(ambience.volume, d.InsideVilla?.018f:d.NightIndex == 2 ? .012f : inside ? .045f : .13f, Time.unscaledDeltaTime * .1f);
             if(room)room.volume=Mathf.MoveTowards(room.volume,d.InsideVilla?.065f:0,Time.unscaledDeltaTime*.06f);
             if(Hush){foreach(var src in new[]{music,rain,wind,ambience,room})if(src)src.volume=0;foreach(var pocket in forestPockets)pocket.volume=0;return;} // V27: the last house goes silent
-            foreach(var pocket in forestPockets)pocket.volume=Mathf.MoveTowards(pocket.volume,inside||d.InsideVilla||d.Horror.Active?0:.045f,Time.unscaledDeltaTime*.025f);
-            if(d.Phase==ServicePhase.Playing&&!inside&&!d.Horror.Active&&!d.PaperOpen){nextAtmosphere-=Time.deltaTime;if(nextAtmosphere<0){
+            foreach(var pocket in forestPockets)pocket.volume=Mathf.MoveTowards(pocket.volume,inside||d.InsideVilla||d.Horror.Active||(d.Walter&&d.Walter.Chasing)?0:.045f,Time.unscaledDeltaTime*.025f);
+            if(d.Phase==ServicePhase.Playing&&!inside&&!d.Horror.Active&&!(d.Walter&&d.Walter.Chasing)&&!d.PaperOpen){nextAtmosphere-=Time.deltaTime;if(nextAtmosphere<0){
                 nextAtmosphere=Random.Range(9f,19f);var heading=Quaternion.Euler(0,Random.Range(70f,290f),0)*d.Scene.View.transform.forward;heading.y=0;
                 var point=d.Scene.View.transform.position+heading.normalized*Random.Range(8f,17f);float choice=Random.value;
                 At(d.InsideVilla?"taps":choice<.6f?"brush":choice<.88f?"rustle":"howl",point,d.InsideVilla?.09f:.16f);

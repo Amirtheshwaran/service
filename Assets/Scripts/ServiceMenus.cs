@@ -87,7 +87,7 @@ namespace ServiceGameV2 {
    titleMain=Words(title.Root,new Rect(96,128,800,130),"SERVICE",132,white);
    Words(title.Root,new Rect(102,262,800,36),"HOLLIS COUNTY  ·  CIVIL PROCESS  ·  NIGHT ROUTE",26,dim);
    var cont=AddItem(title,98,350,"CONTINUE",42,()=>Begin(()=>d.ContinueRoute()),"Pick up the route at the night you last filed.");
-   continueSub=Words(cont.Root,new Rect(300,0,420,52),"",26,faint);
+   continueSub=Words(cont.Root,new Rect(300,0,420,52),"",26,faint);{var o=continueSub.gameObject.AddComponent<Outline>();o.effectColor=new Color(0,0,0,.8f);o.effectDistance=new Vector2(1.5f,-1.5f);} // V29b: readable over the lit house
    AddItem(title,98,406,"NEW ROUTE",42,()=>{if(d.HasSavedRoute)Ask("START A NEW ROUTE?\nYOUR SAVED NIGHT WILL BE REPLACED.",()=>Begin(()=>d.NewRoute()));else Begin(()=>d.NewRoute());},"Begin at the depot on the first night.");
    AddItem(title,98,462,"CHAPTERS",42,()=>{Sound(confirm);overlay=View.Chapters;chapters.Selected=0;Skip();},"Play any night you have reached.");
    AddItem(title,98,518,"OPTIONS",42,()=>OpenOptions(),"Picture, sound and controls.");
@@ -97,13 +97,13 @@ namespace ServiceGameV2 {
    timeOsd=Words(title.Root,new Rect(820,644,400,40),"",34,white,TextAnchor.MiddleRight);
   }
   void BuildPause(){
-   pause=NewPage("Menu - pause");Block(pause.Root,new Rect(-3000,-2000,7280,4720),new Color(0,0,0,.45f));LeftShade(pause.Root,.9f);
+   pause=NewPage("Menu - pause");pauseBlack=Block(pause.Root,new Rect(-3000,-2000,7280,4720),Color.black);Block(pause.Root,new Rect(-3000,-2000,7280,4720),new Color(0,0,0,.45f));LeftShade(pause.Root,.9f);
    pauseOsd=Words(pause.Root,new Rect(58,34,300,40),"‖ PAUSE",34,white);
    Words(pause.Root,new Rect(96,150,800,100),"PAUSED",96,white);
    pauseSub=Words(pause.Root,new Rect(102,250,900,36),"",26,dim);
    AddItem(pause,98,330,"RESUME",42,()=>{Sound(confirm);d.Resume();});
    AddItem(pause,98,386,"OPTIONS",42,()=>OpenOptions());
-   AddItem(pause,98,442,"RESTART NIGHT",42,()=>Ask("RESTART THIS NIGHT?\nEVERYTHING SINCE THE DEPOT IS LOST.",()=>Begin(()=>d.BeginShift(d.NightIndex))));
+   AddItem(pause,98,442,"RESTART NIGHT",42,()=>Ask("RESTART THIS NIGHT?\nEVERYTHING SINCE THE DEPOT IS LOST.",()=>Begin(()=>d.RestartNight())));
    AddItem(pause,98,498,"QUIT TO TITLE",42,()=>Ask("QUIT TO THE TITLE?\nPROGRESS IS SAVED ONLY WHEN A REPORT IS FILED.",()=>{d.Title();}));
    Words(pause.Root,new Rect(100,652,900,30),"PROGRESS IS SAVED WHEN A SHIFT REPORT IS FILED.",22,faint);
   }
@@ -201,7 +201,8 @@ namespace ServiceGameV2 {
     // Base screens stay visible under an overlay (pause behind its confirm; title behind options and confirm).
     foreach(var p in AllPages()){bool keep=(p==PageOf(want))||(p==PageOf(baseView)&&want==View.Confirm&&confirmReturn!=View.Options)||(p==options&&want==View.Confirm&&confirmReturn==View.Options);if(!keep&&p.Root.gameObject.activeSelf)Hide(p,false);else if(keep&&!p.Root.gameObject.activeSelf)Show(p);}
     if(want==View.Title||want==View.Pause){var p=PageOf(want);p.Selected=p==title&&!d.HasSavedRoute?1:0;}
-    shown=want;
+    if(pauseBlack)pauseBlack.gameObject.SetActive(want==View.Pause&&d.Timecard&&d.Timecard.Blocking);
+    shown=want;openedFrame=Time.frameCount;
    }
    fadeAlpha=Mathf.MoveTowards(fadeAlpha,fadeTarget,dt*(fadeTarget>fadeAlpha?2.2f:1.4f));fade.color=new Color(0,0,0,fadeAlpha);
    if(shown==View.None)return;
@@ -246,7 +247,8 @@ namespace ServiceGameV2 {
   }
   float PageAge(Page p){var root=PageOf(shown);return root!=null?root.Shown*0.6f+.1f:1;}
   bool Down(Key k)=>Keyboard.current!=null&&Keyboard.current[k].wasPressedThisFrame;
-  void Navigate(){
+  int openedFrame=-1;Image pauseBlack;
+  void Navigate(){if(Time.frameCount<=openedFrame+1)return;
    var page=Active();if(page==null)return;int n=page.Items.Count;
    if(shown==View.Options){if(Down(Key.Q)){SetTab(tab-1);Sound(tick,.8f);}if(Down(Key.E)||Down(Key.Tab)){SetTab(tab+1);Sound(tick,.8f);}page=Active();n=page.Items.Count;
     var mouseTab=MouseOver(tabLabels);if(mouseTab>=0&&Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame){SetTab(mouseTab);Sound(tick,.8f);return;}}

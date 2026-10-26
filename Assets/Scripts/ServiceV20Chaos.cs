@@ -152,7 +152,7 @@ namespace ServiceGameV2 {
    Key[] keys={Key.W,Key.A,Key.S,Key.D,Key.LeftShift,Key.LeftCtrl,Key.Space,Key.E,Key.R,Key.U,Key.F,Key.Tab,Key.V,Key.B,Key.Digit1,Key.Digit2,Key.Digit3,Key.Escape};
    float end=Time.realtimeSinceStartup+seconds;float nextJump=0;
    while(Time.realtimeSinceStartup<end){
-    if(Time.realtimeSinceStartup>nextJump){nextJump=Time.realtimeSinceStartup+25;var p=d.Property(rng.Next(6));if(d.Phase==ServicePhase.Paused)d.Resume();if(d.Phase==ServicePhase.Playing&&!d.Horror.Active&&!d.Busy){if(d.Player.InCar){d.Player.StopEngine();d.Player.TryExitCar();}d.Player.SmokePlaceWalker(p.Door.position-p.Inward*2.5f);Note("jumped to property "+p.Index);}}
+    if(Time.realtimeSinceStartup>nextJump){nextJump=Time.realtimeSinceStartup+25;var p=d.Property(rng.Next(6));if(d.Phase==ServicePhase.Paused)d.Resume();if(d.Phase==ServicePhase.Playing&&!d.Horror.Active&&!d.Busy){if(d.Player.InCar){d.Player.StopEngine();d.Player.TryExitCar();}d.Player.SmokePlaceWalker(UnityEngine.AI.NavMesh.SamplePosition(p.Door.position-p.Inward*2.5f,out var nh,2f,UnityEngine.AI.NavMesh.AllAreas)?nh.position:p.Door.position-p.Inward*2.5f);Note("jumped to property "+p.Index); /* V30: on walkable ground (2.5 m out from Morrow's door is her veranda rail) */}}
     if(d.Phase==ServicePhase.Report||d.Phase==ServicePhase.Finished||d.Phase==ServicePhase.Title){d.BeginShift(rng.Next(3));yield return Real(6f);d.PaperOpen=false;d.SetCursor();continue;}
     int combo=rng.Next(1,3);var hold=new List<Key>();for(int i=0;i<combo;i++)hold.Add(keys[rng.Next(keys.Length)]);
     if(hold.Contains(Key.Escape)&&rng.Next(3)!=0)hold.Remove(Key.Escape);
