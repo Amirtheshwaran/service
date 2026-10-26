@@ -9,6 +9,8 @@ namespace ServiceGameV2 {
   IEnumerator Guard(){var stack=new Stack<IEnumerator>();stack.Push(Check());bool failed=false;
    while(stack.Count>0){object next=null;bool more=false;try{more=stack.Peek().MoveNext();if(more)next=stack.Peek().Current;}catch(Exception e){Debug.LogException(e);checks.Add("FAIL "+e.Message);failed=true;break;}if(!more){stack.Pop();continue;}if(next is IEnumerator nested)stack.Push(nested);else yield return next;}
    File.WriteAllLines(Path.Combine(dir,"results.txt"),new[]{failed||checks.Any(c=>c.StartsWith("FAIL"))?"FAIL":"PASS"}.Concat(checks));Application.Quit(failed?1:0);}
+  static Color[] Grab(RenderTexture rt,Rect r){var prev=RenderTexture.active;RenderTexture.active=rt;var t=new Texture2D(Mathf.Max(1,(int)r.width),Mathf.Max(1,(int)r.height),TextureFormat.RGB24,false);t.ReadPixels(r,0,0);t.Apply();RenderTexture.active=prev;var px=t.GetPixels();Destroy(t);return px;}
+  IEnumerator Hushed(float max){float end=Time.time+max;while(Time.time<end&&d.Scenes&&!d.Scenes.PagerShown)yield return null;float q=0;while(q<1.2f&&Time.time<end){q=string.IsNullOrEmpty(d.Notice)?q+Time.deltaTime:0;yield return null;}}
   void Require(bool ok,string message){if(!ok)throw new Exception(message);checks.Add("PASS "+message);File.WriteAllLines(Path.Combine(dir,"progress.txt"),checks);}
   void Soft(bool ok,string message){checks.Add((ok?"PASS ":"FAIL ")+message);File.WriteAllLines(Path.Combine(dir,"progress.txt"),checks);}
   IEnumerator Face(Vector3 target){var delta=target-d.Scene.View.transform.position;d.Player.SmokeLook(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,-Mathf.Atan2(delta.y,new Vector2(delta.x,delta.z).magnitude)*Mathf.Rad2Deg);yield return new WaitForSeconds(.25f);}
@@ -538,6 +540,60 @@ namespace ServiceGameV2 {
     while(Time.time<until&&a27&&a27.HuntSteps<=h0){d.Player.SmokeWalk=new Vector2(0,dir);yield return new WaitForSeconds(1.2f);dir=-dir;}d.Player.SmokeWalk=Vector2.zero;
     int got=a27?a27.HuntSteps-h0:0;ServiceAmbience27.HuntInTests=false;
     Require(got>0,"Morrow's, night two: walking downstairs before the papers are down, steps cross the floor above you ("+got+")");}
+   // -- V30 road pass: parked at a finished house, two taps on the roof; passing a served house the lights stutter, never too far
+   {var am=FindAnyObjectByType<ServiceAmbience27>();ServiceAmbience27.RoofInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var hp=d.Property(3);d.Docket.Find(e=>e.Property==3).Result=ServiceResult.LeftAtDoor;
+    var R0=hp.ApproachRoute!=null&&hp.ApproachRoute.Length>0?hp.ApproachRoute[0]:hp.Gate.position;d.Player.TeleportCar(R0+Vector3.up*.3f,Quaternion.LookRotation(FlatV(hp.Gate.forward)));d.Player.StopEngine();yield return Hushed(40f);int t0=am?am.RoofTaps:0;
+    yield return WaitFor(()=>am&&am.RoofTaps>t0,30f);yield return new WaitForSeconds(1.6f);bool tapped=am&&am.RoofTaps==t0+1&&st.Knows("taps");ServiceAmbience27.RoofInTests=false;
+    Require(tapped,"Parked at a finished house, two taps on the roof - Sofia's knock (and it goes in his notes) (taps "+(am?am.RoofTaps-t0:-1)+", door "+Vector3.Distance(d.Scene.Car.position,hp.Door.position).ToString("F0")+" m, notice \""+d.Notice+"\", busy "+d.Busy+", car "+d.Player.InCar+", hush "+d.Audio.Hush+")");
+    bool fl=d.Storm.FlashesEnabled;d.Storm.FlashesEnabled=true;int b0=d.Vehicle.Brownouts;d.Vehicle.Brownout(.63f);float minK=1f;float tb=Time.time+.7f;while(Time.time<tb){minK=Mathf.Min(minK,d.Vehicle.BeamScale);yield return null;}yield return new WaitForSeconds(.3f);
+    Require(d.Vehicle.Brownouts==b0+1&&minK>.05f&&minK<.5f&&d.Vehicle.BeamScale==1f&&ServiceDrivingHands.Dim==1f,"A brownout: the beams stutter, never below 10%, and come back full ("+minK.ToString("F2")+")");d.Storm.FlashesEnabled=fl;d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 road pass: near tonight's house the radio drifts; not on night one
+   {ServiceVehiclePresentation.DriftInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var hp=d.Property(3);if(!d.Vehicle.RadioOn)d.Vehicle.ToggleRadio();
+    System.Func<ServiceProperty,Vector3> R0=q=>q.ApproachRoute!=null&&q.ApproachRoute.Length>0?q.ApproachRoute[0]:q.Gate.position;d.Player.TeleportCar(R0(hp)+Vector3.up*.3f,Quaternion.LookRotation(FlatV(hp.Gate.forward)));yield return new WaitForSeconds(4f);float near=d.Vehicle.Drift;
+    d.BeginShift(0);d.PaperOpen=false;yield return null;if(!d.Vehicle.RadioOn)d.Vehicle.ToggleRadio();d.Player.TeleportCar(R0(hp)+Vector3.up*.3f,Quaternion.LookRotation(FlatV(hp.Gate.forward)));yield return new WaitForSeconds(3f);float one=d.Vehicle.Drift;
+    d.BeginShift(2);d.PaperOpen=false;yield return null;d.Vehicle.ResetRadio();d.Docket.Find(e=>e.Property==1).Result=ServiceResult.LeftAtDoor;var home=d.Property(2);int a0=d.Vehicle.AutoOns;
+    d.Player.TeleportCar(R0(home)+Vector3.up*.3f,Quaternion.LookRotation(FlatV(home.Gate.forward)));yield return Hushed(40f);yield return WaitFor(()=>d.Vehicle.AutoOns>a0,12f);bool autoOn=d.Vehicle.AutoOns==a0+1&&d.Vehicle.RadioOn;
+    d.Vehicle.ResetRadio();ServiceVehiclePresentation.DriftInTests=false;
+    Require(near>.5f&&one==0f,"Near Harrow's on night two the radio drifts - the song sags, hiss and breath under it; not on night one ("+near.ToString("F2")+" / "+one.ToString("F2")+")");
+    Require(autoOn,"Night three, after Mother's, near home the radio comes on by itself - once");d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 road pass: braking hard on the road on night two, something stands behind you - only in the mirror, only while the brake is held
+   {ServiceOmens.BrakeInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var om=d.Omens;var pl=d.Player;
+    int rk=0;foreach(var e in d.Docket)if(rk++<2)e.Result=ServiceResult.LeftAtDoor;
+    var rt=d.Scene.Route;int seg=-1;for(int i=1;i+2<rt.Length&&seg<0;i++){var a=rt[i].position;var b=rt[i+2].position;var m=rt[i+1].position;if(Vector3.Angle(FlatV(m-a),FlatV(b-m))>12f)continue;bool far=true;
+     foreach(var p in d.Scene.Properties)if(p&&p.Mailbox&&(Vector3.Distance(p.Mailbox.position,m)<45f||Vector3.Distance(p.Mailbox.position,a)<30f||Vector3.Distance(p.Mailbox.position,b)<30f))far=false;if(d.Scene.Depot&&Vector3.Distance(d.Scene.Depot.position,m)<70f)far=false;if(far)seg=i;}
+    Require(seg>0,"A straight stretch of road for the brake test");var A=rt[seg].position;var B=rt[seg+2].position;
+    pl.TeleportCar(A+(B-A).normalized*2f+Vector3.up*.3f,Quaternion.LookRotation(FlatV(B-A)));yield return null;pl.StartEngine();yield return WaitFor(()=>pl.EngineRunning,5f);
+    int f0=om.BrakeFigures;pl.SmokeSteering=0;pl.SmokeThrottle=1;yield return WaitFor(()=>pl.Speed>7.5f,8f);float top=pl.Speed;pl.SmokeThrottle=0;pl.SmokeBrake=true;
+    yield return WaitFor(()=>pl.Speed<.3f,4f);yield return new WaitForSeconds(.5f);var ent=d.Scene.Entity;var car=d.Scene.Car;float lamp=d.Vehicle.BrakeLight;
+    bool shown=om.BrakeFigures==f0+1&&ent&&ent.activeSelf&&om.BrakeShowing;var bd=ent.transform.position-car.position;bd.y=0;float back=bd.magnitude;
+    var mv=d.Scene.View.WorldToViewportPoint(ent.transform.position+Vector3.up*1.2f);bool notMain=mv.z<0||mv.x<0||mv.x>1||mv.y<0||mv.y>1;
+    Require(lamp>5f&&shown&&back>8f&&back<10.5f&&Vector3.Dot(car.forward,bd.normalized)<-.95f&&notMain,"Night two, braking hard on the road: the brake lights glow and something stands in the road behind you - only in the mirror (top "+top.ToString("F1")+", lamp "+lamp.ToString("F1")+", "+back.ToString("F1")+" m, shown "+shown+", main "+notMain+")");
+    var mc=d.Vehicle.MirrorCamera;var tex=d.Vehicle.MirrorTexture;var p0=ent.transform.position;var hv=mc.WorldToViewportPoint(p0+Vector3.up*1.6f);var fv=mc.WorldToViewportPoint(p0+Vector3.up*.25f);
+    float cx=(hv.x+fv.x)*.5f,y0=Mathf.Clamp01(Mathf.Min(hv.y,fv.y)),y1=Mathf.Clamp01(Mathf.Max(hv.y,fv.y)),x0=Mathf.Clamp01(cx-.02f),x1=Mathf.Clamp01(cx+.02f);
+    var rect=new Rect(x0*tex.width,y0*tex.height,Mathf.Max(2f,(x1-x0)*tex.width),Mathf.Max(2f,(y1-y0)*tex.height));
+    yield return new WaitForEndOfFrame();var on=Grab(tex,rect);{var prev=RenderTexture.active;RenderTexture.active=tex;var shot=new Texture2D(tex.width,tex.height,TextureFormat.RGB24,false);shot.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0);shot.Apply();RenderTexture.active=prev;File.WriteAllBytes(Path.Combine(dir,"v30-mirror-brake.png"),shot.EncodeToPNG());Destroy(shot);}
+    ent.SetActive(false);yield return null;yield return new WaitForEndOfFrame();var off=Grab(tex,rect);ent.SetActive(true);
+    float diff=0,red=0,green=0;int n=Mathf.Min(on.Length,off.Length);for(int i=0;i<n;i++){diff+=(Mathf.Abs(on[i].r-off[i].r)+Mathf.Abs(on[i].g-off[i].g)+Mathf.Abs(on[i].b-off[i].b))/3f;red+=on[i].r;green+=on[i].g;}diff/=Mathf.Max(1,n);
+    Require(n>0&&diff>.02f&&red>=green,"...and it is really there in the mirror, in the red of the brake lights (difference "+diff.ToString("F3")+")");
+    Require(om.MirrorGlances>0,"...and stopped, your eyes go to the mirror");
+    pl.SmokeBrake=false;yield return new WaitForSeconds(.35f);var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();bool gone=!ent.activeSelf&&!om.BrakeShowing&&(!ag||ag.enabled)&&!om.Focusing;
+    pl.SmokeBrake=true;yield return new WaitForSeconds(.4f);bool once=om.BrakeFigures==f0+1&&!ent.activeSelf;pl.SmokeBrake=false;
+    Require(gone&&once,"Let off the brake and it is gone; brake again and the road is empty");
+    d.BeginShift(0);d.PaperOpen=false;yield return null;pl.TeleportCar(A+(B-A).normalized*2f+Vector3.up*.3f,Quaternion.LookRotation(FlatV(B-A)));yield return null;pl.StartEngine();yield return WaitFor(()=>pl.EngineRunning,5f);
+    pl.SmokeThrottle=1;yield return WaitFor(()=>pl.Speed>7.5f,8f);pl.SmokeThrottle=0;pl.SmokeBrake=true;yield return WaitFor(()=>pl.Speed<.3f,4f);yield return new WaitForSeconds(.3f);
+    bool none=om.BrakeFigures==f0+1&&!ent.activeSelf&&d.Vehicle.BrakeLight>5f;pl.SmokeBrake=false;pl.SmokeThrottle=0;pl.StopEngine();ServiceOmens.BrakeInTests=false;
+    Require(none,"Night one: the brake lights, and nothing behind you");d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 road pass: get away in the car and it stands where it stopped and watches you; get out to look and it is gone
+   {ServiceHorror.LingerInTests=true;d.BeginShift(1);d.PaperOpen=false;foreach(var i in new[]{0,3,1,4})d.Docket.Find(e=>e.Property==i).Result=ServiceResult.Served;var p=d.Property(5);var o=Outward(p);
+    d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);
+    d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.8f);d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);d.Horror.Begin(5);yield return new WaitForSeconds(1.5f);
+    yield return Sprint(p.Door.position+o*1.8f,true,30,()=>d.Horror.Caught);yield return RunDrive(p,()=>d.Horror.Caught||d.CanEnterCar);
+    bool atCar=!d.Horror.Caught&&d.CanEnterCar;int l0=d.Horror.Lingers;if(atCar){d.Player.EnterCar();yield return null;}var ent=d.Scene.Entity;
+    var lg=ent.transform.position-d.Scene.Car.position;lg.y=0;float lgap=lg.magnitude;bool lingers=atCar&&d.Horror.Phase==PursuitPhase.Escaped&&d.Horror.Lingering&&ent.activeSelf&&d.Horror.Lingers==l0+1;
+    yield return new WaitForSeconds(3f);bool safe=!d.Horror.Caught&&d.Horror.Phase==PursuitPhase.Escaped&&ent.activeSelf;
+    Require(lingers&&safe&&lgap>1.5f&&lgap<22f,"Get away in the car and it does not vanish - it stands where it stopped and watches you; it cannot get in ("+lgap.ToString("F1")+" m, lingers "+lingers+", safe "+safe+")");
+    if(!d.Player.TryExitCar())d.Player.SmokePlaceWalker(d.Scene.Car.position-d.Scene.Car.right*2.2f);yield return null;yield return null;bool gone=!d.Player.InCar&&!ent.activeSelf&&!d.Horror.Lingering;
+    ServiceHorror.LingerInTests=false;Require(gone,"...and get out to look, and it is gone");d.Horror.ResetEncounter();d.BeginShift(0);d.PaperOpen=false;}
    // -- every page in the game fits its paper (nothing cut off the bottom, at a size you can read)
    {d.BeginShift(0);d.PaperOpen=false;yield return null;var bad=new System.Collections.Generic.List<string>();int smallest=99;
     foreach(var (name,text,typed) in new[]{("photo",ServiceScript.ReadHarrowPhoto,false),("letter",ServiceScript.ReadValeLetter,false),("bulletin",ServiceScript.ReadMorrowBulletin,true),("sermon",ServiceScript.ReadHarrowSermon,false),("clipping",ServiceScript.ReadValeClipping,true),("bell",ServiceScript.BellPage,false),("summons",ServiceScript.FinaleSummons,true)}){

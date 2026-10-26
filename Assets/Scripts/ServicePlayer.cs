@@ -22,6 +22,8 @@ namespace ServiceGameV2
         public float Sensitivity = .095f;
         public float SmokeThrottle, SmokeSteering;
         public bool SmokeBrake;
+        public bool Braking { get; private set; } /* V30: the brake lights */
+        public float Throttle { get; private set; }
         public float SteeringInput=>steer;
         public float SignedSpeed=>speed;
         float steer, acceleration, previousSpeed;
@@ -126,6 +128,7 @@ namespace ServiceGameV2
             bool brake=d.IsSmoke?SmokeBrake:Keyboard.current!=null&&Keyboard.current[Key.LeftShift].isPressed;
             // Opposite pedal input brakes first; reversal starts only after reaching rest.
             bool opposing=Mathf.Abs(speed)>.12f&&throttle*speed<0;
+            Braking=(brake||opposing)&&(EngineRunning||IsStarting);Throttle=throttle;
             float target=!EngineRunning||brake||opposing?0:throttle*(throttle>0?14:3.5f);
             float rate=brake?14:opposing?9:Mathf.Abs(throttle)<.1f?2.1f:3.3f;
             speed=Mathf.MoveTowards(speed,target,rate*Time.deltaTime);
@@ -248,7 +251,7 @@ namespace ServiceGameV2
             d.Audio.Ignition(IgnitionDelayPending);
             IgnitionDelayPending = false;
         }
-        public void HoldVehicle(){speed=previousSpeed=acceleration=0;HorizontalSpeed=0;UpdateGauges();}
+        public void HoldVehicle(){Braking=false;Throttle=0;speed=previousSpeed=acceleration=0;HorizontalSpeed=0;UpdateGauges();}
         void UpdateGauges(){ServiceGauge.Set(s.SpeedNeedle,Mathf.Clamp01(Speed*2.237f/60));ServiceGauge.Set(s.RevNeedle,EngineRunning?Mathf.Clamp01(.14f+Speed/30):0);}
         public void StopEngine() { FailedIgnition=false; EngineRunning = IsStarting = false; speed = 0; if (d.Audio != null) d.Audio.Engine(false); }
 
@@ -272,6 +275,7 @@ namespace ServiceGameV2
         public bool TryExitCar()
         {
             if (!InCar || Speed > .8f || IsStarting) return false;
+            Braking = false;
             Transform exit = ClearExit(s.ExitLeft) ? s.ExitLeft : ClearExit(s.ExitRight) ? s.ExitRight : null;
             if (exit == null) { d.Say("No room to open the door."); return false; }
             Vector3 point = exit.position;

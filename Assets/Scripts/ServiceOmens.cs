@@ -14,7 +14,7 @@ namespace ServiceGameV2 {
   public int ValeStage {get;private set;} public int ValeGlimpses {get;private set;} public Vector3 ValeFrom=>valeH; public Vector3 ValeTo=>valeE;
   bool valeDone;float valeDur=2.2f,valeT,valeSaidAt=-1,valeCheck,valeSeenFor;Vector3 valeE,valeH,valeBase;GameObject valeBody;
   public void Initialize(ServiceDirector director){d=director;}
-  public void ResetForShift(){StopAllCoroutines();Focusing=false;
+  public void ResetForShift(){StopAllCoroutines();Focusing=false;brakeLook=null;if(brakeOwns)EndBrake();brakeDone=false;brakePeak=0;System.Array.Clear(passed,0,6);passes=0;
    if(glimpseUntil>0&&d.Scene.Entity){var ag=d.Scene.Entity.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}
    if(ValeStage>0)EndVale(false);valeDone=false;ValeStage=0;ValeGlimpses=0;valeUpFor=valeClearFor=0;valeCreaked=false;valeSaidAt=-1;valeSeenFor=0;
    foreach(var l in killed)if(l)l.enabled=true;killed.Clear();foreach(var h in FindObjectsByType<ServiceHearth>(FindObjectsInactive.Include,FindObjectsSortMode.None))h.Relight();doorBeatHouse=-1;doorBeatAt=-1;doorBeatDone=false;DoorBeatRunning=false;
@@ -34,8 +34,45 @@ namespace ServiceGameV2 {
    if(look){Focusing=false;d.Hold(false);}{float w=0;while(w<8f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;yield return null;}}if((say||look)&&string.IsNullOrEmpty(d.Notice)&&!d.Horror.Active)d.Say(ServiceScript.LightsOut);}
   bool Quiet=>string.IsNullOrEmpty(d.Notice)&&!d.Busy&&!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active);
   bool Inside(int i){var p=d.Property(i);return p.InteriorBounds.Contains(d.Scene.Walker.transform.position+Vector3.up*.9f);}
+  readonly bool[] passed=new bool[6];int passes;public int PassOuts {get;private set;} public static bool PassInTests;
+  void PassServed(){if(d.NightIndex<1||!d.Player.InCar||d.Player.Speed<5f||d.Horror.Active||d.Horror.Caught||(d.Walter&&d.Walter.Chasing)||(d.Audio&&d.Audio.Hush)||passes>=(d.NightIndex==1?1:2)||!d.Vehicle)return;
+   if(d.IsSmoke&&!d.IsTour&&!PassInTests)return;var car=d.Scene.Car;
+   foreach(var p in d.Scene.Properties){if(!p||p.Index==2||passed[p.Index]||!p.Mailbox)continue;
+    bool done=d.NightIndex==1?(d.ResultAt(p.Index)!=ServiceResult.Pending&&!(p.Index==0&&d.CorrellBranch)):(p.Index==3||p.Index==4);if(!done)continue;
+    var to=p.Mailbox.position-car.position;to.y=0;if(to.magnitude>14f||Vector3.Dot(car.forward,to)<0)continue;
+    passed[p.Index]=true;passes++;Fired++;PassOuts++;StartCoroutine(PassRun(p));return;}}
+  System.Collections.IEnumerator PassRun(ServiceProperty p){d.Vehicle.Brownout(.63f);yield return new WaitForSeconds(.35f);
+   foreach(var l in new[]{p.PorchLight,p.WindowLight})if(l&&l.enabled){l.enabled=false;killed.Add(l);}}
+  // V30 (road pass): once on night two (and three), braking hard on the road - in the red of the brake lights, in the
+  // mirror, something stands in the road behind you. Let off the brake and it is gone. Never in the main view.
+  bool brakeDone,brakeOwns,brakeGlanced;public int MirrorGlances {get;private set;}float brakePeak,brakeAt;Vector3 brakeCar;Coroutine brakeLook;public int BrakeFigures {get;private set;} public bool BrakeShowing=>brakeOwns;public static bool BrakeInTests;
+  void BrakeFigure(){var ent=d.Scene.Entity;var pl=d.Player;var car=d.Scene.Car;if(!ent||!d.Vehicle||!car)return;
+   if(brakeOwns){bool late=Time.time-brakeAt>7f;var mv=car.position-brakeCar;bool held=pl.Braking||pl.Throttle<-.1f;
+    if(!pl.InCar||!held||late||mv.magnitude>4f||Vector3.Dot(mv,-car.forward)>.5f||d.Horror.Active||d.Horror.Caught){if(late&&pl.InCar)d.Vehicle.Brownout(.3f);EndBrake();return;}
+    if(!brakeGlanced&&brakeLook==null&&pl.Speed<1f){brakeGlanced=true;brakeLook=StartCoroutine(MirrorGlance());}return;}
+   brakePeak=pl.Braking?Mathf.Max(brakePeak,pl.Speed):pl.Speed;
+   if(brakeDone||d.NightIndex<1||!pl.InCar||!pl.Braking||brakePeak<=6f||pl.Speed>=2.5f||(d.IsSmoke&&!d.IsTour&&!BrakeInTests))return;
+   if(d.NightIndex==1){int n=0;foreach(var e in d.Docket)if(e.Result!=ServiceResult.Pending)n++;if(n<2)return;}else if(d.ResultAt(1)==ServiceResult.Pending)return;
+   var h=d.Horror;if((h.Phase!=PursuitPhase.Dormant&&h.Phase!=PursuitPhase.Escaped)||h.ReturnArmed||h.Active||h.Caught||ValeStage>0||glimpseUntil>0||(d.Blink&&d.Blink.Running)||(d.Walter&&d.Walter.Chasing)||(d.Scenes&&d.Scenes.OutsideShowing)||ent.activeSelf)return;
+   if(d.Scene.Depot&&ServiceInteraction.InDepot(car.position,d.Scene.Depot.position))return;
+   brakePeak=0;var at=car.position-car.forward*(d.NightIndex==1?9f:3.3f);
+   if(Physics.Raycast(at+Vector3.up*1.6f,Vector3.down,out var hit,5f,~((1<<8)|(1<<9)|(1<<10)),QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(car))at.y=hit.point.y;
+   else if(UnityEngine.AI.NavMesh.SamplePosition(at,out var nh,2f,UnityEngine.AI.NavMesh.AllAreas))at=nh.position;
+   var mc=d.Vehicle.MirrorCamera;if(!mc)return;var head=at+Vector3.up*1.55f;var vp=mc.WorldToViewportPoint(head);
+   if(vp.z<=.5f||vp.x<.15f||vp.x>.85f||vp.y<.1f||vp.y>.95f||!ServiceInteraction.Clear(mc.transform.position,head,null,car))return;
+   int last=-1;foreach(var e in d.Docket)if(e.Result!=ServiceResult.Pending)last=e.Property;var lp=last>=0?d.Property(last):null;
+   int v=Mathf.Clamp(lp?lp.CreatureVariant:0,0,d.Scene.EntityVariants!=null?Mathf.Max(0,d.Scene.EntityVariants.Length-1):0);
+   var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
+   if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==v);
+   var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face:-car.forward));ent.SetActive(true);
+   foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled)a.SetBool("Moving",false);Play(ent,"Watching",.1f);
+   brakeOwns=brakeDone=true;brakeAt=Time.time;brakeCar=car.position;BrakeFigures++;Fired++;brakeGlanced=false;d.Audio.MonsterFootstep(at);}
+  System.Collections.IEnumerator MirrorGlance(){Focusing=true;MirrorGlances++;float t=0;var g=d.Vehicle.MirrorGlass;
+   while(g&&t<1.1f&&brakeOwns&&d.Player.InCar&&d.Player.Speed<1f){t+=Time.deltaTime;d.Player.FocusOn(g.position,1f-Mathf.Exp(-Time.deltaTime*5f));yield return null;}Focusing=false;brakeLook=null;}
+  void EndBrake(){if(!brakeOwns)return;brakeOwns=false;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}
+   var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}}
   void Update(){
-   if(!d||d.Phase!=ServicePhase.Playing)return;var walker=d.Scene.Walker.transform.position;
+   if(!d||d.Phase!=ServicePhase.Playing)return;var walker=d.Scene.Walker.transform.position;PassServed();BrakeFigure();
    if(d.NightIndex==0){
     DoorBeat();
     // Harrow: the porch light goes out behind you
@@ -90,7 +127,7 @@ namespace ServiceGameV2 {
    var ent=d.Scene.Entity;if(treelineDone||!ent)return;var car=d.Scene.Car;
    // a glimpse already showing ends the moment the player is out of the car (it is never there when you go to look)
    if(glimpseUntil>0&&(!d.Player.InCar||d.Horror.Active||d.Horror.Caught)){EndGlimpse();return;}
-   if(!d.AllResolved||!d.Player.InCar||d.Horror.Active||d.Horror.Caught)return;
+   if(!d.AllResolved||!d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.Horror.Lingering)return;
    if(glimpseUntil<=0){
     if(d.Player.Speed<4||d.Scene.Route==null||d.Scene.Route.Length<4)return;
     // heading back toward the depot, in the woods between the houses
@@ -108,7 +145,7 @@ namespace ServiceGameV2 {
   }
   void EndGlimpse(){var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;}treelineDone=true;glimpseUntil=0;glimpseSaidAt=Time.time+1.4f;}
   // ---- V22 Vale hall glimpse
-  public void CancelGlimpses(){if(ValeStage>0)EndVale(false);}
+  public void CancelGlimpses(){if(ValeStage>0)EndVale(false);brakeOwns=false;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}}
   // Where it steps out to (E) and back to (H): 1.3 m along the walkable path from the room doorway (EntitySpawn) toward
   // the player, on the same floor; H a metre back inside the room. Shared with the editor probe (unity.sh Vale22).
   public static bool ValePoints(ServiceProperty p,Vector3 eye,out Vector3 E,out Vector3 H,Transform observer=null){

@@ -46,7 +46,17 @@ namespace ServiceGameV2 {
    if(overhead&&speed>.5f&&Time.time>nextHunt&&string.IsNullOrEmpty(d.Notice)&&!d.Busy&&!d.Focusing&&!(d.Scenes&&d.Scenes.BuildingUp)){ceilY=cy;huntSteps=Random.Range(4,7);huntStepAt=Time.time+.3f;nextHunt=Time.time+Random.Range(14f,22f)/pace;return true;}
    return false;}
   System.Collections.IEnumerator Listen(Vector3 at){yield return new WaitForSeconds(1.3f);if(!d.Horror.Active)d.Audio.Muffled("woodstress",at,.12f,.75f,900f);}
-  public void ResetForShift(){StopAllCoroutines();echoDone=false;echoNight=-1;echoStill=0;huntSteps=0;huntedIn=false;hunted=null;if(d&&d.Audio)d.Audio.EchoLeft=0;} /* V30 */
+  bool roofDone;int roofNight=-1;float parkedFor;public int RoofTaps {get;private set;} public Vector3 LastRoofTap {get;private set;} public static bool RoofInTests;
+  void Roof(bool car,bool threat){if(roofNight!=d.NightIndex){roofNight=d.NightIndex;roofDone=false;}
+   var cp=d.Scene.Car.position;bool ok=!roofDone&&car&&!threat&&d.NightIndex>=1&&!d.Busy&&!d.PaperOpen&&string.IsNullOrEmpty(d.Notice)&&!(d.Blink&&d.Blink.Running)&&d.Player.Speed<=.3f&&!(d.IsSmoke&&!d.IsTour&&!RoofInTests)&&!(d.Scene.Depot&&ServiceInteraction.InDepot(cp,d.Scene.Depot.position));
+   if(ok){ServiceProperty near=null;float nd=70f;foreach(var p in d.Scene.Properties){if(!p||!p.Door)continue;float dd=Vector3.Distance(cp,p.Door.position);if(p.Mailbox)dd=Mathf.Min(dd,Vector3.Distance(cp,p.Mailbox.position)+8f);if(dd<nd){nd=dd;near=p;}} /* V30: parked at the road end of a long drive counts */ok=near&&near.Index!=2&&d.ResultAt(near.Index)!=ServiceResult.Pending;}
+   if(!ok){parkedFor=0;return;}parkedFor+=Time.deltaTime;if(parkedFor>=4f){roofDone=true;StartCoroutine(RoofRun());}}
+  bool Threat()=>d.Horror.Active||d.Horror.Caught||d.Horror.Lingering||(d.Walter&&d.Walter.Chasing);
+  System.Collections.IEnumerator RoofRun(){RoofTaps++;if(d.Audio)d.Audio.Quiet(4f,.8f);yield return new WaitForSeconds(1.1f);if(!d.Player.InCar||Threat())yield break;var car=d.Scene.Car;
+   var at=d.NightIndex>=2?car.position-car.right*.95f+Vector3.up*1.25f:car.position+car.up*1.62f-car.forward*.35f;LastRoofTap=at;
+   d.Audio.HorrorAt("taps",at,.42f,1.08f);yield return new WaitForSeconds(.32f);if(!d.Player.InCar||Threat())yield break;d.Audio.HorrorAt("taps",at,.38f,1.12f);if(d.Vehicle)d.Vehicle.Brownout(.25f);if(d.Story)d.Story.Unlock("taps");
+   float t=0;while(t<8f){t+=Time.deltaTime;if(!d.Player.InCar){var w=d.Scene.Walker.transform.position;var f=d.Scene.View.transform.forward;f.y=0;d.Audio.HorrorAt("leaves",w-(f.sqrMagnitude>.001f?f.normalized:Vector3.forward)*15f,.12f);yield break;}yield return null;}}
+  public void ResetForShift(){StopAllCoroutines();roofDone=false;roofNight=-1;parkedFor=0;echoDone=false;echoNight=-1;echoStill=0;huntSteps=0;huntedIn=false;hunted=null;if(d&&d.Audio)d.Audio.EchoLeft=0;} /* V30 */
   void Update(){
    if(!d||d.Phase!=ServicePhase.Playing||d.Audio.Hush||d.PaperOpen){if(bed)bed.volume=Mathf.MoveTowards(bed.volume,0,Time.unscaledDeltaTime*.2f);return;}
    bool car=d.Player.InCar;var w=d.Scene.Walker.transform.position;bool indoors=!car&&ServiceLife.UnderRoof(w)&&d.InsideVilla;bool threat=d.Horror.Active||d.Horror.Caught||(d.Walter&&d.Walter.Chasing);
@@ -55,7 +65,7 @@ namespace ServiceGameV2 {
    // an owl up in the trees, off the road; from the car it is fainter (the glass)
    if(!threat&&!indoors&&Time.time>nextOwl){nextOwl=Time.time+Random.Range(26f,60f);var cv=d.Scene.View.transform;var od=Quaternion.Euler(0,Random.Range(0f,360f),0)*Vector3.forward;
     Owls++;d.Audio.Far("owl",cv.position+od*Random.Range(26f,46f)+Vector3.up*Random.Range(6f,11f),car?.3f:.62f,Random.Range(.95f,1.03f));}
-   Echo(car,indoors,threat);
+   Echo(car,indoors,threat);Roof(car,threat||d.Horror.Lingering||d.Horror.ReturnArmed||(d.Omens&&d.Omens.BrakeShowing));
    if(car||threat)return;float pace=1+d.NightIndex*.45f;var cam=d.Scene.View.transform;
    if(!indoors&&Time.time>nextOut){nextOut=Time.time+Random.Range(7f,16f)/pace;
     // off to one side or behind, never in plain view ahead

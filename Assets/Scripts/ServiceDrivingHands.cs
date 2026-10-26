@@ -5,6 +5,7 @@ namespace ServiceGameV2 {
  // the rim); the two poses either side of the current wheel angle are blended so the hands turn with the wheel.
  // The rig hangs from the driver's eye position (the seat), not the camera, so looking around does not move the hands.
  public sealed class ServiceDrivingHands:MonoBehaviour {
+  public static float Dim=1f; /* V30: the dash glow sinks in a brownout */
   public Animation Rig;public string[] Clips;
   ServiceDirector d;Renderer[] parts;bool shown=true;
   // V21: the dashboard spill is a small point light beside the right arm. Looking out of a side window brings the upper
@@ -22,7 +23,7 @@ namespace ServiceGameV2 {
    if(vis!=shown){shown=vis;foreach(var r in parts)if(r)r.enabled=vis;}
    if(!vis)return;
    if(spill&&d.Scene.DriverSeat){var look=Quaternion.Inverse(d.Scene.DriverSeat.rotation)*d.Scene.View.transform.rotation;float yaw=Mathf.Abs(Mathf.DeltaAngle(0,look.eulerAngles.y));
-    spill.intensity=spillBase*Mathf.Lerp(1,.15f,Mathf.SmoothStep(0,1,(yaw-18)/27));}
+    spill.intensity=spillBase*Mathf.Lerp(1,.15f,Mathf.SmoothStep(0,1,(yaw-18)/27))*Dim;}
    float s=Mathf.Clamp(d.Player.SteeringInput,-1,1),f=(s+1)*.5f*(Clips.Length-1);int a=Mathf.Clamp(Mathf.FloorToInt(f),0,Clips.Length-2);float t=f-a;
    for(int i=0;i<Clips.Length;i++){var st=Rig[Clips[i]];if(st==null)continue;st.enabled=true;st.weight=i==a?1-t:i==a+1?t:0;}
    Rig.Sample();

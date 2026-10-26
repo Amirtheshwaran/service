@@ -309,7 +309,7 @@ namespace ServiceGameV2
             shiftStartedAt = IsSmoke && !IsTour ? -99 : Time.unscaledTime;
             // V21: the night opens on a typed time card (date, then the time) over black.
             if(Timecard){Timecard.Clear();if(!(IsSmoke&&!IsTour))Timecard.NightStart();}
-            controlTime=0;if(Story){Story.ResetForShift();Story.BeginNight(NightIndex);}if(Ambience)Ambience.ResetForShift();
+            controlTime=0;if(Story){Story.ResetForShift();Story.BeginNight(NightIndex);}if(Ambience)Ambience.ResetForShift();if(Vehicle)Vehicle.ResetForShift();
             SetCursor();
         }
 
@@ -647,7 +647,7 @@ namespace ServiceGameV2
         public void Pause() { if (Phase != ServicePhase.Playing) return; Phase = ServicePhase.Paused; Time.timeScale = 0; SetCursor(); }
         public int ResumedFrame = -1;
         public void Resume() { if (Phase != ServicePhase.Paused) return; Phase = ServicePhase.Playing; Time.timeScale = 1; ResumedFrame = Time.frameCount; SetCursor(); }
-        public void Title() { StopAllCoroutines(); lookingAtLight = false; petting = false; Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); if(Omens)Omens.ResetForShift(); if(Walter)Walter.ResetForShift(); if(Ambience)Ambience.ResetForShift(); if(Scare)Scare.ResetAll(); /* V30 */ /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.ResetForShift(depotStart, depotRotation); ConfigureNight(0); /* V30 (audio hunt): the torch lit the title shots; the house mix played at the title */ Horror.ResetEncounter(); SetCursor(); }
+        public void Title() { StopAllCoroutines(); lookingAtLight = false; petting = false; Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); if(Omens)Omens.ResetForShift(); if(Walter)Walter.ResetForShift(); if(Ambience)Ambience.ResetForShift(); if(Vehicle)Vehicle.ResetForShift(); if(Scare)Scare.ResetAll(); /* V30 */ /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.ResetForShift(depotStart, depotRotation); ConfigureNight(0); /* V30 (audio hunt): the torch lit the title shots; the house mix played at the title */ Horror.ResetEncounter(); SetCursor(); }
         public void SetCursor() { bool locked = Phase == ServicePhase.Playing && !PaperOpen && !IsSmoke; Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !locked; }
         void OnDestroy() { if(Audio&&Player)SaveOptions();AudioListener.pause=false;Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }
