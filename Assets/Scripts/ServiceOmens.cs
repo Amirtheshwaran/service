@@ -65,7 +65,7 @@ namespace ServiceGameV2 {
    if(Time.time<doorBeatAt)return;
    doorBeatDone=true;DoorBeats++;Fired++;if(doorBeatHouse==3)porchDone=true;StartCoroutine(DoorBeatRun(p));}
   System.Collections.IEnumerator DoorBeatRun(ServiceProperty p){
-   DoorBeatRunning=true;
+   DoorBeatRunning=true;if(d.Audio)d.Audio.Quiet(3f,.7f);
    d.Audio.HorrorAt("woodstress",p.Door.position+Vector3.up,.6f);yield return new WaitForSeconds(.45f);
    d.DoorOpenedByItself(p.Index);if(d.Life)d.Life.OpenDoor(p,true,false,2.8f);if(d.Dread)d.Dread.Pulse(.35f);
    yield return new WaitForSeconds(1.6f);

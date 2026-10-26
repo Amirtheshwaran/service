@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 namespace ServiceGameV2 {
  public sealed class ServiceVehiclePresentation:MonoBehaviour {
+  bool wasThreat;float tearUntil,resumeAt; /* V30 */
   ServiceDirector d;Camera mirror;RenderTexture image;Material mirrorMaterial;AudioSource radio;AudioClip[] stations;TextMesh display;
   Transform[] wipers;Quaternion[] wiperRest;AudioSource wiperAudio,roadAudio;float wiperTime;
   public float WiperAngle {get;private set;}
@@ -44,7 +45,9 @@ namespace ServiceGameV2 {
    if(rolling&&!roadAudio.isPlaying)roadAudio.Play();else if(!rolling)roadAudio.Stop();roadAudio.volume=Mathf.Clamp01(d.Player.Speed/14)*.12f;
    if(mirror){mirror.enabled=playing&&d.Player.InCar;mirror.backgroundColor=RenderSettings.fogColor;}
    bool threat=d.Horror.Active||d.Horror.Caught||(d.Scare&&d.Scare.Playing)||(d.Walter&&d.Walter.Chasing); /* V30 */
-   radio.volume=Mathf.MoveTowards(radio.volume,playing&&RadioOn&&!threat?(d.Player.InCar?.22f:.1f)*RadioVolume:0,Time.unscaledDeltaTime*(threat?4f:1f));
+   if(threat&&!wasThreat&&RadioOn&&playing&&d.Audio){var st=d.Audio.Pool("static");if(st){resumeAt=radio.clip==stations[Station]?radio.time:0f;radio.clip=st;radio.time=Random.Range(0f,Mathf.Max(0f,st.length-1f));radio.volume=.24f*RadioVolume;radio.Play();tearUntil=Time.time+.7f;}}
+   if(!threat&&wasThreat&&RadioOn){Refresh();if(radio.clip==stations[Station]&&radio.clip)radio.time=Mathf.Min(resumeAt,radio.clip.length-.5f);}wasThreat=threat;
+   if(Time.time>=tearUntil)radio.volume=Mathf.MoveTowards(radio.volume,playing&&RadioOn&&!threat?(d.Player.InCar?.22f:.1f)*RadioVolume:0,Time.unscaledDeltaTime*(threat?4f:1f));
    if(!playing||!d.Player.InCar||d.InputBlocked)return;var k=Keyboard.current;if(k!=null){if(k[Key.V].wasPressedThisFrame)ToggleRadio();if(k[Key.B].wasPressedThisFrame)NextStation();}
   }
   void OnDestroy(){if(image){image.Release();Destroy(image);}if(mirrorMaterial)Destroy(mirrorMaterial);}

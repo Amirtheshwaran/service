@@ -513,6 +513,31 @@ namespace ServiceGameV2 {
     for(int i=0;i<6;i++){var pt=ServiceScript.For(i);if(pt==null)continue;foreach(var (n,s2) in new[]{("Inside",pt.Inside),("Reveal",pt.Reveal),("Death",pt.Death)})if(!string.IsNullOrEmpty(s2))lines.Add(("p"+i+"."+n,s2));if(pt.Arrival!=null)for(int k=0;k<pt.Arrival.Length;k++)lines.Add(("p"+i+".Arrival["+k+"]",pt.Arrival[k]));}
     var over=new System.Collections.Generic.List<string>();float worst=0;foreach(var (n,s3) in lines){float h=d.HUD.SubtitleHeight(s3);worst=Mathf.Max(worst,h);if(h>80f)over.Add(n+" ("+h.ToString("F0")+")");}yield return null;
     Require(lines.Count>100&&over.Count==0,"Every line he says fits the subtitle box ("+lines.Count+" lines, tallest "+worst.ToString("F0")+" of 78"+(over.Count>0?"; too tall: "+string.Join(", ",over):"")+")");}
+   // -- V30: the world holds its breath before a scripted beat, and comes back after
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;d.Audio.Quiet(1.5f,.9f);yield return new WaitForSeconds(1f);float q=d.Audio.QuietK;yield return new WaitForSeconds(2.5f);float back=d.Audio.QuietK;
+    Require(q>.6f&&back<.1f,"Before a scripted beat the house sounds fall away, then come back ("+q.ToString("F2")+" -> "+back.ToString("F2")+")");}
+   // -- V30: night three at Vale's - upstairs, Mother's room breathes and your eyes go to its door, once
+   {st.ResetRoute();ServiceScenes27.GlanceInTests=true;d.BeginShift(2);d.PaperOpen=false;yield return null;var p=d.Property(1);int r0=d.Scenes.RoomBreaths;
+    d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);
+    d.Player.SmokePlaceWalker(p.TableApproach.position);yield return new WaitForSeconds(.3f);yield return WaitFor(()=>d.Scenes.RoomBreaths>r0,14f);bool fired=d.Scenes.RoomBreaths==r0+1;
+    yield return WaitFor(()=>d.Focusing,4f);yield return WaitFor(()=>!d.Focusing&&!d.Busy,4f);var rv=d.Scene.View.transform;float ang=Vector3.Angle(rv.forward,d.Scenes.RoomLookAt-rv.position);
+    yield return new WaitForSeconds(2f);bool once=d.Scenes.RoomBreaths==r0+1;ServiceScenes27.GlanceInTests=false;
+    Require(fired&&once&&ang<10f,"Night three, Vale's: upstairs, Mother's room breathes and your eyes are turned to its door - once ("+ang.ToString("F1")+" deg off)");}
+   // -- V30: steps that keep pace behind you, a beat after each of yours
+   {d.BeginShift(1);d.PaperOpen=false;yield return null;d.Player.SmokePlaceWalker(d.Property(0).Gate.position);yield return new WaitForSeconds(.3f);int e0=d.Audio.Echoes;d.Audio.StartEcho(3);for(int k=0;k<4;k++){d.Audio.Footstep(d.Scene.Walker.transform.position);yield return new WaitForSeconds(.35f);}
+    Require(d.Audio.Echoes==e0+3&&d.Audio.EchoLeft==0,"The steps behind you answer yours, one each, and stop ("+(d.Audio.Echoes-e0)+")");}
+   // -- V30: a scare makes the view flinch, then it settles
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;d.Dread.Pulse(.5f);yield return null;float j1=d.Dread.Jolt;yield return new WaitForSeconds(.4f);
+    Require(j1>.3f&&d.Dread.Jolt==0,"A scare makes the view flinch for a moment, then it settles ("+j1.ToString("F2")+")");}
+   // -- V30: at Morrow's on night two, walking downstairs before the papers are down, it walks the floor above you
+   {ServiceAmbience27.HuntInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);var a27=FindAnyObjectByType<ServiceAmbience27>();int h0=a27?a27.HuntSteps:0;
+    d.Player.TeleportCar(p.Gate.position+Vector3.up*.3f,Quaternion.LookRotation(FlatV(p.Gate.forward)));yield return new WaitForSeconds(.3f);yield return Knock26(p);
+    Vector3 under=p.OpeningCentre+p.Inward*2.2f;if(a27){var b=p.InteriorBounds;bool found=false;for(float x=b.min.x+1;x<b.max.x-1&&!found;x+=1.2f)for(float z=b.min.z+1;z<b.max.z-1&&!found;z+=1.2f){var q=new Vector3(x,p.Door.position.y,z);
+     if(UnityEngine.AI.NavMesh.SamplePosition(q,out var nh,.8f,UnityEngine.AI.NavMesh.AllAreas)&&Mathf.Abs(nh.position.y-p.Door.position.y)<.8f&&a27.RoomAboveAt(nh.position)){under=nh.position;found=true;}}}
+    d.Player.SmokePlaceWalker(under);yield return new WaitForSeconds(.3f);float until=Time.time+40f;int dir=1; /* a ground-floor room with a room above it (her hall is open to the gallery) */
+    while(Time.time<until&&a27&&a27.HuntSteps<=h0){d.Player.SmokeWalk=new Vector2(0,dir);yield return new WaitForSeconds(1.2f);dir=-dir;}d.Player.SmokeWalk=Vector2.zero;
+    int got=a27?a27.HuntSteps-h0:0;ServiceAmbience27.HuntInTests=false;
+    Require(got>0,"Morrow's, night two: walking downstairs before the papers are down, steps cross the floor above you ("+got+")");}
    // -- every page in the game fits its paper (nothing cut off the bottom, at a size you can read)
    {d.BeginShift(0);d.PaperOpen=false;yield return null;var bad=new System.Collections.Generic.List<string>();int smallest=99;
     foreach(var (name,text,typed) in new[]{("photo",ServiceScript.ReadHarrowPhoto,false),("letter",ServiceScript.ReadValeLetter,false),("bulletin",ServiceScript.ReadMorrowBulletin,true),("sermon",ServiceScript.ReadHarrowSermon,false),("clipping",ServiceScript.ReadValeClipping,true),("bell",ServiceScript.BellPage,false),("summons",ServiceScript.FinaleSummons,true)}){

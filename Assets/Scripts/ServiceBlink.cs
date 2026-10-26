@@ -101,7 +101,7 @@ namespace ServiceGameV2 {
    if(d.Dread)d.Dread.Pulse(.5f);d.Say(ServiceScript.Route9June);if(d.Story)d.Story.Unlock("face");
    t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
    Focusing=false;Blinks++;yield return Lids(1,.08f);figure.SetActive(false);yield return new WaitForSeconds(.15f);yield return Lids(0,.2f);if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;}
-  IEnumerator Show(int which,Vector3 at,float hold,string line){running=true;Shows++;LastSpot=which;
+  IEnumerator Show(int which,Vector3 at,float hold,string line){running=true;Shows++;LastSpot=which;if(d.Audio)d.Audio.Quiet(hold+2.5f,.8f);
    if(which!=2){d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.32f,1.08f);yield return new WaitForSeconds(.32f);d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.28f,1.12f);Taps++;yield return new WaitForSeconds(.5f);}
    yield return Lids(1,.09f);Blinks++;
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);

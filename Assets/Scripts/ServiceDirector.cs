@@ -96,10 +96,15 @@ namespace ServiceGameV2
         void SecondWipe(){if(secondWiped||NightIndex!=1||!Doormat||Player.InCar||Horror.Active||Horror.Caught||ResultAt(5)!=ServiceResult.Pending)return;
             var p=Property(5);var w=Scene.Walker.transform.position;if(!ServiceLife.Indoors(p,w))return;var f=w-Doormat.position;f.y=0;if(f.magnitude<4f)return;
             secondWiped=true;StartCoroutine(SecondWipeRun());}
-        IEnumerator SecondWipeRun(){SecondWipes++;var at=Doormat.position;if(!FeetWiped)yield return new WaitForSeconds(2.5f); /* V28: every player hears it (not only those who wiped); after the mud line */yield return new WaitForSeconds(.35f);
+        public int HouseShutDoors {get;private set;}
+        IEnumerator SecondWipeRun(){SecondWipes++;if(Audio)Audio.Quiet(4f,.7f);var at=Doormat.position;if(!FeetWiped)yield return new WaitForSeconds(2.5f); /* V28: every player hears it (not only those who wiped); after the mud line */yield return new WaitForSeconds(.35f);
             // V27 ("is it implied the monster just wiped its feet on her mat?"): one heavy wet step onto the mat and a slow drag
             Audio.HorrorAt("wetmud",at,.75f,.7f);yield return new WaitForSeconds(.9f);Audio.HorrorAt("wipe",at,.7f,.62f);yield return new WaitForSeconds(1.4f);Audio.HorrorAt("woodstress",at+Vector3.up*.3f,.3f,.8f);
-            yield return new WaitForSeconds(.8f);if(!Horror.Active&&!Horror.Caught)Say(ServiceScript.SecondWipe);}
+            yield return new WaitForSeconds(.8f);if(!Horror.Active&&!Horror.Caught)Say(ServiceScript.SecondWipe);
+            {var p=Property(5);var w=Scene.Walker.transform.position;var f=w-p.OpeningCentre;f.y=0; /* V30: the door you came in by eases shut - you are in with it (it bangs open again when it comes) */
+             if((!IsSmoke||IsTour)&&Life&&Life.DoorOpenDegrees(5)>25f&&!Life.DoorMoving(5)&&ServiceLife.Indoors(p,w)&&f.magnitude>p.DoorWidth+.8f&&!Horror.Active){yield return new WaitForSeconds(1.2f);
+              w=Scene.Walker.transform.position;if(!Horror.Active&&!Horror.Caught&&Life.DoorOpenDegrees(5)>25f&&ServiceLife.Indoors(p,w)&&Vector3.Dot(w-p.OpeningCentre,p.Inward)>p.DoorWidth+.3f){Audio.HorrorAt("woodstress",p.Door.position+Vector3.up,.32f,.7f);Life.OpenDoor(p,false,false,2.4f);shutByPlayer[5]=true;HouseShutDoors++;
+               yield return new WaitForSeconds(2.3f);if(!Horror.Active)Audio.HorrorAt("doorslam",p.Door.position,.2f);}}}}
         void MuddyCheck(){if(muddySaid||FeetWiped||NightIndex>1||!Doormat||Player.InCar)return;var p=Property(5);if(!ServiceLife.Indoors(p,Scene.Walker.transform.position))return;
             var f=Scene.Walker.transform.position-p.OpeningCentre;f.y=0;if(f.magnitude<2.2f)return;muddySaid=true;Say(ServiceScript.MuddyFloor);}
         public bool ShutByPlayer(int i)=>i>=0&&i<6&&shutByPlayer[i];
@@ -304,7 +309,7 @@ namespace ServiceGameV2
             shiftStartedAt = IsSmoke && !IsTour ? -99 : Time.unscaledTime;
             // V21: the night opens on a typed time card (date, then the time) over black.
             if(Timecard){Timecard.Clear();if(!(IsSmoke&&!IsTour))Timecard.NightStart();}
-            controlTime=0;if(Story){Story.ResetForShift();Story.BeginNight(NightIndex);}
+            controlTime=0;if(Story){Story.ResetForShift();Story.BeginNight(NightIndex);}if(Ambience)Ambience.ResetForShift();
             SetCursor();
         }
 
@@ -642,7 +647,7 @@ namespace ServiceGameV2
         public void Pause() { if (Phase != ServicePhase.Playing) return; Phase = ServicePhase.Paused; Time.timeScale = 0; SetCursor(); }
         public int ResumedFrame = -1;
         public void Resume() { if (Phase != ServicePhase.Paused) return; Phase = ServicePhase.Playing; Time.timeScale = 1; ResumedFrame = Time.frameCount; SetCursor(); }
-        public void Title() { StopAllCoroutines(); lookingAtLight = false; petting = false; Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); if(Omens)Omens.ResetForShift(); if(Walter)Walter.ResetForShift(); if(Scare)Scare.ResetAll(); /* V30 */ /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.ResetForShift(depotStart, depotRotation); ConfigureNight(0); /* V30 (audio hunt): the torch lit the title shots; the house mix played at the title */ Horror.ResetEncounter(); SetCursor(); }
+        public void Title() { StopAllCoroutines(); lookingAtLight = false; petting = false; Busy = false; if(Scenes)Scenes.ResetForShift(); /* V28b (review): the finale or the stair freeze no longer runs on at the title */ if(Timecard)Timecard.Clear(); if(Story)Story.ResetForShift(); if(Blink)Blink.ResetForShift(); if(Omens)Omens.ResetForShift(); if(Walter)Walter.ResetForShift(); if(Ambience)Ambience.ResetForShift(); if(Scare)Scare.ResetAll(); /* V30 */ /* V29 (review): June's scene and her music box stop at the title */ if(Dread)Dread.ResetForShift(); ResetResidents(); if(Life)Life.ResetForShift(); if(Vehicle)Vehicle.ResetRadio(); if(Dialogue)Dialogue.Cancel(); Phase = ServicePhase.Title; PaperOpen = MapOpen = false; Time.timeScale = 1; Player.ResetForShift(depotStart, depotRotation); ConfigureNight(0); /* V30 (audio hunt): the torch lit the title shots; the house mix played at the title */ Horror.ResetEncounter(); SetCursor(); }
         public void SetCursor() { bool locked = Phase == ServicePhase.Playing && !PaperOpen && !IsSmoke; Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = !locked; }
         void OnDestroy() { if(Audio&&Player)SaveOptions();AudioListener.pause=false;Time.timeScale = 1; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
     }

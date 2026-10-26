@@ -140,9 +140,9 @@ namespace ServiceGameV2 {
     if(Elapsed>=1.8f){Fear=Mathf.Min(1,Fear+FearRate*Time.deltaTime);if(Fear>=1){NerveBreaks++;d.Say(ServiceScript.NerveBroke);Catch();return;}}
     if(facing<-.2f&&!moving){LookAwaySeconds+=Time.deltaTime;}else LookAwaySeconds=0;
     growl-=Time.deltaTime;if(growl<0){growl=4;d.Audio.HorrorAt("breath",Agent.transform.position,.3f);}
-    if(LookAwaySeconds>=8){Complete();d.Say(ServiceScript.LookAwaySurvived);return;}if(Elapsed>28)Catch();return;
+    if(LookAwaySeconds>=8){var from=Agent.transform.position;Complete();d.Say(ServiceScript.LookAwaySurvived);StartCoroutine(Recede(from));return;}if(Elapsed>28)Catch();return;
    }
-   if(d.Player.InCar&&(!ignitionEscape||(d.Player.EngineRunning&&d.Player.Speed>3))){Complete();d.Audio.DoorAt(d.Scene.Car.position);d.Say(ServiceScript.Escaped);return;}
+   if(d.Player.InCar&&(!ignitionEscape||(d.Player.EngineRunning&&d.Player.Speed>3))){var house=p;Complete();d.Audio.DoorAt(d.Scene.Car.position);d.Say(ServiceScript.Escaped);StartCoroutine(FarCall(house));return;}
    if(Phase==PursuitPhase.Reveal){var to=d.Scene.Walker.transform.position-Agent.transform.position;to.y=0;if(to.sqrMagnitude>.1f)Agent.transform.rotation=Quaternion.RotateTowards(Agent.transform.rotation,Quaternion.LookRotation(to),80*Time.deltaTime);if(Elapsed<(returnEncounter?2.4f:seenReveal?4.2f:fromShutRoom?1.6f:3.1f))return; /* V29: out of the shut room it does not stand and look for long */Phase=PursuitPhase.Chase;Elapsed=0;Agent.isStopped=false;if(fromShutRoom){Agent.speed=5.9f;if(d.Notice==ServiceScript.ValeShutRoom)d.ClearNotice();}} /* V29 (review): the run line is not hidden under "Mother's room" once it runs */
    var pursuitTarget=d.Player.InCar?d.Scene.Car.position:d.Scene.Walker.transform.position;float distance=Vector3.Distance(Agent.transform.position,pursuitTarget);
    // The closed car door buys a short, visible attack wind-up. It does not
@@ -165,6 +165,8 @@ namespace ServiceGameV2 {
   // V29 ("3rd night not that hard as v27 1st night... the 1st floor monster"): night three at Vale's it comes out of the
   // upstairs room nobody has opened since '58 - the far end of her upstairs hall, about ten metres behind you at her desk;
   // the way out is the other way, so it never stands between you and the stairs, but it does not give you any time either
+  bool shutKnown,shutOk;Vector3 shutAt;
+  public bool ShutRoom(out Vector3 at){if(!shutKnown){shutKnown=true;var vp=d.Property(1);shutOk=vp&&ShutRoomSpawn(vp,out shutAt);}at=shutAt;return shutOk;} /* V30: where Mother's room is */
   bool ShutRoomSpawn(ServiceProperty prop,out Vector3 at){at=Vector3.zero;var parts=prop.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("shut-bed")||t.name.StartsWith("shut-chest")).ToList();if(parts.Count==0)return false;
    var c=Vector3.zero;foreach(var t in parts)c+=t.position;c/=parts.Count;if(!NavMesh.SamplePosition(c,out var h,1.6f,NavMesh.AllAreas))return false;at=h.position;return true;}
   // V30 (frame review: "Bell is only a near-black silhouette in the open doorway"): the hall light behind him stutters on
@@ -178,6 +180,11 @@ namespace ServiceGameV2 {
   // V30 (flow hunt): a capture relit every house - undoing the porch light gone out at Harrow's, the lamps after his watcher
   System.Collections.Generic.List<(Light,bool)> OtherLights(ServiceProperty caught){var list=new System.Collections.Generic.List<(Light,bool)>();foreach(var h in d.Scene.Properties){if(h==caught)continue;
    if(h.WindowLight)list.Add((h.WindowLight,h.WindowLight.enabled));if(h.PorchLight)list.Add((h.PorchLight,h.PorchLight.enabled));if(h.EncounterLights!=null)foreach(var e in h.EncounterLights)if(e)list.Add((e,e.enabled));}return list;}
+  public int Recedes {get;private set;}
+  System.Collections.IEnumerator Recede(Vector3 from){Recedes++;var dir=from-d.Scene.Walker.transform.position;dir.y=0;dir=dir.sqrMagnitude>.01f?dir.normalized:Vector3.forward;
+   for(int k=1;k<=4;k++){yield return new WaitForSeconds(.72f);if(Phase!=PursuitPhase.Escaped)yield break;var at=from+dir*1.1f*k;if(UnityEngine.AI.NavMesh.SamplePosition(at,out var nh,1.5f,UnityEngine.AI.NavMesh.AllAreas))at=nh.position;d.Audio.HorrorAt("floorstep",at,Mathf.Lerp(.3f,.16f,k/4f),.8f);}
+   yield return new WaitForSeconds(.9f);if(Phase==PursuitPhase.Escaped)d.Audio.Muffled("woodstress",from+dir*6f+Vector3.up,.14f,.75f,1200f);}
+  System.Collections.IEnumerator FarCall(ServiceProperty house){yield return new WaitForSeconds(2.5f);if(Phase==PursuitPhase.Escaped&&house&&d.Player.InCar&&Vector3.Distance(d.Scene.Car.position,house.Door.position)>15f)d.Audio.Far("growl",house.Door.position+Vector3.up*1.2f,.3f,.8f);}
   void Complete(){if(d.Story&&p)d.Story.Survived(p.Index);Phase=PursuitPhase.Escaped;Agent.isStopped=true;d.Audio.Pursuit(false);d.Audio.SilenceThreat();d.Scene.Entity.SetActive(false);}
   Vector3 CaptureFocus(){foreach(var animator in animators)if(animator&&animator.gameObject.activeInHierarchy)foreach(var bone in animator.GetComponentsInChildren<Transform>()){var name=bone.name.ToLowerInvariant();if(name=="head"||name.EndsWith(":head")||name.EndsWith("_head"))return bone.position;}return Agent.transform.position+Vector3.up*1.75f;}
   public void Catch(){if(!Active)return;Phase=PursuitPhase.Attack;Elapsed=0;impactPlayed=false;scared=false;Agent.isStopped=true;Agent.ResetPath();
@@ -187,7 +194,7 @@ namespace ServiceGameV2 {
     foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){a.SetBool("Moving",true);a.speed=1.9f;var run=a.HasState(0,Animator.StringToHash("Run"))?"Run":a.HasState(0,Animator.StringToHash("Pursuing"))?"Pursuing":null;if(run!=null)a.CrossFadeInFixedTime(run,.05f,0);}
     d.Audio.HorrorAt("reveal",Agent.transform.position+Vector3.up*1.2f,.62f);}
    else{foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){a.SetBool("Moving",false);a.speed=1;a.CrossFadeInFixedTime("Attack",.08f,0);}Scare();}
-   d.Audio.Pursuit(false);d.Audio.HorrorAt("gasp",d.Scene.View.transform.position,.42f);}
+   d.Audio.Pursuit(false);d.Audio.CutScore();d.Audio.Quiet(1.8f,.95f);d.Audio.HorrorAt("shock",d.Scene.View.transform.position,.38f);}
   // V27: the jumpscare - its head in your face, the scream, black (see ServiceJumpscare)
   bool scared;public int Scares {get;private set;}
   Transform ScareHead(){foreach(var animator in animators)if(animator&&animator.gameObject.activeInHierarchy){var h=ServiceJumpscare.HeadOf(animator.transform);if(h)return h;}return Agent.transform;}

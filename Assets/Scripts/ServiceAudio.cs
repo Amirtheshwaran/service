@@ -17,6 +17,10 @@ namespace ServiceGameV2
         public readonly HashSet<string> MonsterStepSurfaces=new HashSet<string>();
         public float MusicVolume=.7f;
         public float ChaseLevel=>tension?tension.volume:0;
+        // V30 (RE7/Outlast/Alien: Isolation - the world goes quiet before it happens)
+        float quietUntil,quietDepth,quietK,holdK,nextHold;public float QuietK=>quietK;
+        public void Quiet(float seconds,float depth=.85f){if(Time.time>quietUntil)quietDepth=0;quietUntil=Mathf.Max(quietUntil,Time.time+seconds);quietDepth=Mathf.Max(quietDepth,depth);}
+        public void CutScore(){pursuing=false;if(tension){tension.volume=0;tension.Stop();}}
         readonly Dictionary<string,AudioClip[]> pools=new Dictionary<string,AudioClip[]>();
         readonly Dictionary<string,int> previous=new Dictionary<string,int>();
         float nextAtmosphere=12;
@@ -88,14 +92,19 @@ namespace ServiceGameV2
             SyncVehicleAudio();
             AudioListener.pause=d.Phase==ServicePhase.Paused;
             if(AudioListener.pause)return;
+            if(Time.time>nextHold){nextHold=Time.time+.15f;holdK=0;if(d.Phase==ServicePhase.Playing&&d.Player&&!d.Player.InCar&&!d.Horror.Active&&!d.Horror.Caught){var w=d.Scene.Walker.transform.position;
+              foreach(var e in d.Docket){if(e.Result!=ServiceResult.Pending)continue;var hp=d.Property(e.Property);if(!hp||!hp.HasEncounter||!hp.DeliveryPoint||d.IsFriendly(e.Property)||!d.EncounterTonight(e.Property))continue;
+                if(!ServiceLife.Indoors(hp,w)||Mathf.Abs(w.y-hp.DeliveryPoint.position.y)>1.6f)continue;holdK=Mathf.Max(holdK,Mathf.InverseLerp(5.5f,2f,Vector3.Distance(w,hp.DeliveryPoint.position)));}}}
+            {float want=Mathf.Max(holdK*.8f,Time.time<quietUntil?quietDepth:0);quietK=Mathf.MoveTowards(quietK,want,Time.unscaledDeltaTime*(want>quietK?1.2f:2.5f));}
+            float qm=1f-quietK;
             if(tension!=null){tension.volume=Mathf.MoveTowards(tension.volume,pursuing?.55f*MusicVolume:0,Time.unscaledDeltaTime*(pursuing?.9f:.3f));if(!pursuing&&tension.volume<=0&&tension.isPlaying)tension.Stop();}
-            if(music)music.volume=Mathf.MoveTowards(music.volume,pursuing||(d.Vehicle&&d.Vehicle.RadioAudible)?0:(d.Phase==ServicePhase.Title?.16f:.085f)*MusicVolume,Time.unscaledDeltaTime*.065f);
+            if(music)music.volume=Mathf.MoveTowards(music.volume,pursuing||(d.Vehicle&&d.Vehicle.RadioAudible)?0:(d.Phase==ServicePhase.Title?.16f:.085f)*MusicVolume*qm,Time.unscaledDeltaTime*(quietK>.05f?.4f:.065f));
             bool sheltered=d.Storm&&d.Storm.Sheltered;
-            if(rain){rain.volume=Mathf.MoveTowards(rain.volume,sheltered?.045f:.17f,Time.unscaledDeltaTime*.2f);rainFilter.cutoffFrequency=Mathf.MoveTowards(rainFilter.cutoffFrequency,sheltered?1600:18000,Time.unscaledDeltaTime*16000);}
+            if(rain){rain.volume=Mathf.MoveTowards(rain.volume,(sheltered?.045f:.17f)*qm,Time.unscaledDeltaTime*(quietK>.05f?.6f:.2f));rainFilter.cutoffFrequency=Mathf.MoveTowards(rainFilter.cutoffFrequency,sheltered?1600:18000,Time.unscaledDeltaTime*16000);}
             bool inside = d.Player == null || d.Player.InCar;
-            if(wind != null) wind.volume = Mathf.MoveTowards(wind.volume, d.InsideVilla?.012f:inside ? .035f : .13f, Time.unscaledDeltaTime * .15f);
-            if(ambience != null) ambience.volume = Mathf.MoveTowards(ambience.volume, d.InsideVilla?.018f:d.NightIndex == 2 ? .012f : inside ? .045f : .13f, Time.unscaledDeltaTime * .1f);
-            if(room)room.volume=Mathf.MoveTowards(room.volume,d.InsideVilla?.065f:0,Time.unscaledDeltaTime*.06f);
+            if(wind != null) wind.volume = Mathf.MoveTowards(wind.volume, (d.InsideVilla?.012f:inside ? .035f : .13f)*qm, Time.unscaledDeltaTime * .15f);
+            if(ambience != null) ambience.volume = Mathf.MoveTowards(ambience.volume, (d.InsideVilla?.018f:d.NightIndex == 2 ? .012f : inside ? .045f : .13f)*qm, Time.unscaledDeltaTime * .1f);
+            if(room)room.volume=Mathf.MoveTowards(room.volume,(d.InsideVilla?.065f:0)*qm,Time.unscaledDeltaTime*(quietK>.05f?.2f:.06f));
             if(Hush){foreach(var src in new[]{music,rain,wind,ambience,room})if(src)src.volume=0;foreach(var pocket in forestPockets)pocket.volume=0;return;} // V27: the last house goes silent
             foreach(var pocket in forestPockets)pocket.volume=Mathf.MoveTowards(pocket.volume,inside||d.InsideVilla||d.Horror.Active||(d.Walter&&d.Walter.Chasing)?0:.045f,Time.unscaledDeltaTime*.025f);
             if(d.Phase==ServicePhase.Playing&&!inside&&!d.Horror.Active&&!(d.Walter&&d.Walter.Chasing)&&!d.PaperOpen){nextAtmosphere-=Time.deltaTime;if(nextAtmosphere<0){
@@ -125,6 +134,7 @@ namespace ServiceGameV2
             LastSurface=SurfaceAt(position);bool wet=d.Storm&&d.Storm.IsRaining&&!d.Storm.Covered(position);
             LastFootstepPool=wet?(LastSurface=="grass"||LastSurface=="gravel"?"wetmud":LastSurface=="stone"?"wetstone":"wood"):LastSurface;
             At(LastFootstepPool,position,LastSurface=="wood"?.12f:.19f);
+            if(EchoLeft>0){EchoLeft--;StartCoroutine(EchoStep(false));}
             // V21: grass and brush brushing your legs on the same step, louder the taller it is and the faster you go
             if(d.Foliage&&LastSurface!="wood"&&LastSurface!="stone"){float depth=d.Foliage.Depth(position);if(depth>.05f){float pace=d.Player.Sprinting?1:d.Player.Running?.85f:d.Player.Crouched?.45f:.7f;var clip=Pick("grassfoley");if(clip){var s=Source("Recorded grassfoley",transform,1);s.transform.position=position+Vector3.up*.35f;s.clip=clip;s.minDistance=1.2f;s.maxDistance=14;s.pitch=Random.Range(.9f,1.1f);s.volume=Mathf.Lerp(.08f,.3f,depth)*pace;s.Play();Destroy(s.gameObject,clip.length+.1f);d.Foliage.Rustles++;}}}
         }
@@ -164,6 +174,16 @@ namespace ServiceGameV2
         }
         public void Paper() { AudioClip clip = Clip("paper"); if (clip != null) cabin.PlayOneShot(clip, .2f); }
         public void HorrorAt(string clip,Vector3 position,float volume){At(clip,position,volume);}
+        public void Muffled(string clip,Vector3 at,float vol,float pitch,float cutoff){var c=Pick(clip);if(!c)return;var s=Source("Recorded "+clip,transform,1);s.transform.position=at;s.clip=c;s.volume=vol;s.pitch=pitch;s.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=cutoff;s.Play();Destroy(s.gameObject,c.length/Mathf.Max(.1f,pitch)+.1f);}
+        // V30 (Outlast / Alien: Isolation): on the walk back to the car, steps behind you a beat after each of yours
+        public int EchoLeft;public int Echoes {get;private set;} float echoDist;
+        public void StartEcho(int steps){EchoLeft=steps;echoDist=9f;}
+        public void EchoLast(){StartCoroutine(EchoStep(true));}
+        System.Collections.IEnumerator EchoStep(bool last){yield return new WaitForSeconds(last?.45f:Random.Range(.16f,.24f));if(d.Player.InCar||d.Horror.Active||d.Phase!=ServicePhase.Playing)yield break;
+            var w=d.Scene.Walker.transform.position;var mv=d.Scene.Walker.velocity;mv.y=0;var f=d.Scene.View.transform.forward;f.y=0;var back=mv.sqrMagnitude>.04f?-mv.normalized:-(f.sqrMagnitude>.001f?f.normalized:Vector3.forward);var side=Vector3.Cross(Vector3.up,back);
+            var at=w+back*echoDist+side*Random.Range(-.8f,.8f);if(Physics.Raycast(at+Vector3.up*3f,Vector3.down,out var hit,8f,~((1<<8)|(1<<9)|(1<<10)),QueryTriggerInteraction.Ignore))at=hit.point;
+            string pool=d.NightIndex==0?"leaves":SurfaceAt(at)=="gravel"?"monstergravel":(d.Storm&&d.Storm.IsRaining)?"monstermud":"monstergrass";
+            At(pool,at,.15f);Echoes++;echoDist=Mathf.Max(5.5f,echoDist-.35f);}
         // V27: a clip from a pool, for sources that play it themselves (the jumpscare, the ambience)
         public AudioClip Pool(string name)=>Pick(name);
         public bool Hush;

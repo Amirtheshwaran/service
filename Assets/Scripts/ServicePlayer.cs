@@ -226,14 +226,17 @@ namespace ServiceGameV2
             if(InCar){
                 float motion=CameraMotion*Mathf.Clamp01(Speed/6);
                 var offset=new Vector3(-steer*motion*.018f,Mathf.Sin(Time.time*17)*motion*.0015f,-acceleration*CameraMotion*.0015f);
+                {float cj=d.Dread?d.Dread.Jolt:0,cn=Time.time*31f;offset+=new Vector3(Mathf.PerlinNoise(cn,.2f)-.5f,Mathf.PerlinNoise(.7f,cn)-.5f,0)*cj*.07f*CameraMotion;}
                 s.View.transform.localPosition=Vector3.Lerp(s.View.transform.localPosition,offset,1-Mathf.Exp(-Time.deltaTime*8));
                 s.View.transform.localRotation=Quaternion.Euler(Mathf.Clamp(pitch,-35,48)+11+acceleration*CameraMotion*.09f,yaw,steer*motion*.65f);return;
             }
             if(d.Horror.Caught||d.Horror.ForcedLook)return;
             float amount=motionBlend*CameraMotion, bob=Mathf.Sin(gait*2)*(Sprinting?.025f:Running?.03f:.014f)*amount;
             var target=new Vector3(Mathf.Sin(gait)*.018f*amount,(Crouched?1.02f:1.65f)+bob-landing*CameraMotion,0);
+            float jl=d.Dread?d.Dread.Jolt:0,tr=d.Dread?d.Dread.Tremor:0,jamp=(jl*.035f+tr*.008f)*CameraMotion,jn=Time.time*31f;
+            target+=new Vector3(Mathf.PerlinNoise(jn,.2f)-.5f,Mathf.PerlinNoise(.7f,jn)-.5f,0)*jamp*2f;
             s.View.transform.localPosition=Vector3.Lerp(s.View.transform.localPosition,target,1-Mathf.Exp(-Time.deltaTime*14));
-            s.View.transform.localRotation=Quaternion.Euler(pitch+Mathf.Sin(gait)*amount*.45f,lookBack,Mathf.Cos(gait)*amount*(Sprinting?1.15f:Running?1.35f:.45f));landing=Mathf.MoveTowards(landing,0,Time.deltaTime*.45f);
+            s.View.transform.localRotation=Quaternion.Euler(pitch+Mathf.Sin(gait)*amount*.45f+(Mathf.PerlinNoise(jn,.9f)-.5f)*jl*2.4f*CameraMotion,lookBack,Mathf.Cos(gait)*amount*(Sprinting?1.15f:Running?1.35f:.45f)+(Mathf.PerlinNoise(.4f,jn)-.5f)*jl*3f*CameraMotion);landing=Mathf.MoveTowards(landing,0,Time.deltaTime*.45f);
         }
 
         public void StartEngine()

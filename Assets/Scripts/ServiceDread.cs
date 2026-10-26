@@ -9,6 +9,7 @@ namespace ServiceGameV2 {
  //    it is at your back; and short bursts of tape static with the worst tears.
  //  - The stand-still watcher gets a slow dark bed instead (Kevin MacLeod "Penumbra", CC-BY).
  public sealed class ServiceDread:MonoBehaviour {
+  int lastPresses;float steadyUntil;public float PanicLevel {get;private set;} /* V30 */
   ServiceDirector d;AudioSource drone,panic,watch,tape;AudioDistortionFilter grit;AudioClip[] panicClips,shockClips,breathClips;
   float threat,spike,nextBehind,staticFor;PursuitPhase lastPhase;bool windedSaid;
   public float Threat=>threat;public float GlitchLevel {get;private set;}public int BehindCues {get;private set;}public int Stings {get;private set;}
@@ -26,7 +27,7 @@ namespace ServiceGameV2 {
    if(!playing){ServiceCamcorder.Glitch=d.Phase==ServicePhase.Paused?0:ServiceCamcorder.Glitch*.9f;Fade(drone,0,2);Fade(panic,0,2);Fade(watch,0,1);Fade(tape,0,4);return;}
    var view=d.Scene.View.transform;float want=0;bool behind=false;float dist=99;
    if(h.Phase!=lastPhase){
-    if(h.Phase==PursuitPhase.Reveal){spike=1;Sting(.55f);}
+    if(h.Phase==PursuitPhase.Reveal){spike=1;Sting(.55f);Jolt=Mathf.Max(Jolt,.6f);}
     if(h.Phase==PursuitPhase.Attack){spike=1.4f;}
     lastPhase=h.Phase;
    }
@@ -36,7 +37,10 @@ namespace ServiceGameV2 {
     float near=1-Mathf.Clamp01((dist-1.5f)/(d.Player.InCar?12f:17f));
     want=Mathf.Max(.3f,near*(behind?1:.82f));
     if(h.Caught)want=1;
+    if(h.NerveActive)want=Mathf.Lerp(.3f,.92f,h.Fear); /* V30 (Outlast): the picture wears with your nerve */
+    if(h.Active&&h.PropertyIndex>=0&&d.Property(h.PropertyIndex).Encounter==EncounterKind.LookAway)spike=Mathf.Max(spike,Mathf.Clamp01(h.GazeSeconds/1.1f)*.7f); /* looking at it tears the tape */
    }
+   if(h.NervePresses!=lastPresses){lastPresses=h.NervePresses;steadyUntil=Time.time+.5f;}
    threat=Mathf.MoveTowards(threat,want,Time.deltaTime*(want>threat?1.6f:.5f));spike=Mathf.Max(0,spike-Time.deltaTime*1.8f);
    // picture
    float glitch=Mathf.Clamp01(threat*threat*.62f+spike*.55f);
@@ -50,15 +54,18 @@ namespace ServiceGameV2 {
    // sound
    bool chase=h.Phase==PursuitPhase.Chase&&h.Agent&&d.Property(Mathf.Max(0,h.PropertyIndex)).Encounter==EncounterKind.Pursuit;
    bool watcher=h.Active&&h.PropertyIndex>=0&&d.Property(h.PropertyIndex).Encounter==EncounterKind.LookAway;
-   Fade(drone,(h.Active||h.Caught)?Mathf.Lerp(.08f,.42f,threat)*d.Audio.MusicVolume:0,(h.Active?.5f:.35f));
+   Jolt=Mathf.MoveTowards(Jolt,0,Time.deltaTime*3.5f);Tremor=chase&&!d.Player.InCar?Mathf.Clamp01((threat-.72f)/.28f):0;
+   Fade(drone,h.Caught?0:h.Active?Mathf.Lerp(.08f,.42f,threat)*d.Audio.MusicVolume:0,h.Caught?10f:.5f); /* V30: the drone stops dead at the catch */
    if(drone.isPlaying){drone.pitch=Mathf.Lerp(1f,.86f,threat);grit.distortionLevel=Mathf.Clamp01((threat-.55f)*1.6f)*.55f;}
    Fade(watch,watcher?.32f*d.Audio.MusicVolume:0,watcher?.25f:.4f);
    // your own breathing: fast and ragged while it is after you, settling after
    // V22: out of breath (stamina), even with nothing behind you; louder and rougher when winded
    var pl=d.Player;bool blown=!pl.InCar&&!watcher&&(pl.Winded||pl.Stamina<.6f);float exert=Mathf.Max(Mathf.Clamp01(pl.HorizontalSpeed/5f),1-pl.Stamina);
-   if((chase||blown)&&panicClips.Length>0&&(!panic.isPlaying||panic.clip==null)){panic.clip=panicClips[Random.Range(0,panicClips.Length)];}
-   Fade(panic,chase&&!pl.InCar?Mathf.Lerp(.16f,.40f,exert):h.Active?.08f:blown?Mathf.Lerp(0,.14f,1-pl.Stamina):0,chase?.6f:.25f);
-   if(panic.isPlaying)panic.pitch=pl.Winded?.93f:1f;
+   bool holding=watcher&&h.NerveActive;
+   if((chase||blown||holding)&&panicClips.Length>0&&(!panic.isPlaying||panic.clip==null)){panic.clip=panicClips[Random.Range(0,panicClips.Length)];}
+   Fade(panic,holding?Mathf.Lerp(.04f,.34f,h.Fear)*(Time.time<steadyUntil?.35f:1f):chase&&!pl.InCar?Mathf.Lerp(.16f,.40f,exert):h.Active?.08f:blown?Mathf.Lerp(0,.14f,1-pl.Stamina):0,chase?.6f:.25f);
+   if(panic.isPlaying)panic.pitch=holding?Mathf.Lerp(.88f,1.12f,h.Fear):pl.Winded?.93f:1f;
+   PanicLevel=panic.volume;
    if(chase&&pl.Winded&&!windedSaid&&string.IsNullOrEmpty(d.Notice)){windedSaid=true;d.Say(ServiceScript.ChaseWinded);}
    if(!h.Active)windedSaid=false;
    // tape static rides the worst tears
@@ -72,7 +79,8 @@ namespace ServiceGameV2 {
   }
   void Sting(float volume){if(shockClips==null||shockClips.Length==0)return;var clip=shockClips[Random.Range(0,shockClips.Length)];var src=d.Scene.View.GetComponent<AudioSource>();if(!src){src=d.Scene.View.gameObject.AddComponent<AudioSource>();src.spatialBlend=0;src.playOnAwake=false;}src.PlayOneShot(clip,volume);Stings++;}
   // V22: a short spike of tape damage for a scripted scare outside a pursuit (the Vale glimpse)
-  public void Pulse(float amount){spike=Mathf.Max(spike,amount);}
+  public void Pulse(float amount){spike=Mathf.Max(spike,amount);Jolt=Mathf.Max(Jolt,amount);}
+  public float Jolt {get;private set;} public float Tremor {get;private set;} /* V30: the view flinches; it trembles when it is close behind */
   float nextWear,wearUntil;
   public void ResetForShift(){threat=spike=0;nextWear=wearUntil=0;ServiceCamcorder.Glitch=0;foreach(var s in new[]{drone,panic,watch,tape})if(s){s.Stop();s.volume=0;}}
  }

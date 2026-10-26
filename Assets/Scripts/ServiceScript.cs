@@ -140,6 +140,7 @@ namespace ServiceGameV2 {
   public const string NotesEarlier="EARLIER";
   public const string LightsOut="The porch light just went out. ...On a timer. Has to be.";
   public const string Route9NotYet="Not yet. ...77 Latigo is still on the docket. Then I can come home.";
+  public const string ValeRoomBreath="Mother's room stays shut. ...Somebody's in there.";
   public static string WhosThere(int property,int night){switch(property*10+night){case 0: return "Who's out there? ...Rex! Quiet! ...Hold on, I'm coming.";case 1: return "Who is it? ...It's Sunday, for God's sake. Hold on.";case 40: return "Yeah? Who's there? ...Hang on. Hang on, I'm coming.";}return null;}
   public static string Resident(int property){switch(property){case 0: return "Walter Correll";case 4: return "Daniel Bell";}return "";}
  }
