@@ -24,6 +24,8 @@ namespace ServiceGameV2
         public bool SmokeBrake;
         public bool Braking { get; private set; } /* V30: the brake lights */
         public float Throttle { get; private set; }
+        float stopHold; /* V30: an S-stop holds the car while the thing stands in the mirror */
+        public float FovPull; /* V30: 0 = none; otherwise the field of view the game is easing to (the glance at the mirror) */
         public float SteeringInput=>steer;
         public float SignedSpeed=>speed;
         float steer, acceleration, previousSpeed;
@@ -128,9 +130,11 @@ namespace ServiceGameV2
             bool brake=d.IsSmoke?SmokeBrake:Keyboard.current!=null&&Keyboard.current[Key.LeftShift].isPressed;
             // Opposite pedal input brakes first; reversal starts only after reaching rest.
             bool opposing=Mathf.Abs(speed)>.12f&&throttle*speed<0;
-            Braking=(brake||opposing)&&(EngineRunning||IsStarting);Throttle=throttle;
-            float target=!EngineRunning||brake||opposing?0:throttle*(throttle>0?14:3.5f);
-            float rate=brake?14:opposing?9:Mathf.Abs(throttle)<.1f?2.1f:3.3f;
+            if(opposing)stopHold=Mathf.Sign(throttle);else if(throttle*stopHold<=.1f)stopHold=0;
+            bool holding=!opposing&&stopHold!=0&&throttle*stopHold>.1f&&d.Omens&&d.Omens.BrakeShowing;
+            Braking=(brake||opposing||holding)&&(EngineRunning||IsStarting);Throttle=throttle;
+            float target=!EngineRunning||brake||opposing||holding?0:throttle*(throttle>0?14:3.5f);
+            float rate=brake?14:opposing||holding?9:Mathf.Abs(throttle)<.1f?2.1f:3.3f;
             speed=Mathf.MoveTowards(speed,target,rate*Time.deltaTime);
             acceleration=Mathf.Lerp(acceleration,(speed-previousSpeed)/Mathf.Max(.001f,Time.deltaTime),1-Mathf.Exp(-Time.deltaTime*5));previousSpeed=speed;
             float wheelAngle=steer*Mathf.Lerp(29,15,Mathf.InverseLerp(3,14,Speed));
@@ -225,7 +229,7 @@ namespace ServiceGameV2
             if(!s)return;if(d.Scare&&d.Scare.Playing)return;bool active=d.Phase==ServicePhase.Playing&&!d.PaperOpen;
             if(blur)blur.intensity.value=active?MotionBlurAmount:0;
             if(!active)return;
-            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*6));
+            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,FovPull>1f&&InCar?FovPull:!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*(FovPull>1f&&InCar?4f:6f)));
             if(InCar){
                 float motion=CameraMotion*Mathf.Clamp01(Speed/6);
                 var offset=new Vector3(-steer*motion*.018f,Mathf.Sin(Time.time*17)*motion*.0015f,-acceleration*CameraMotion*.0015f);
@@ -251,7 +255,7 @@ namespace ServiceGameV2
             d.Audio.Ignition(IgnitionDelayPending);
             IgnitionDelayPending = false;
         }
-        public void HoldVehicle(){Braking=false;Throttle=0;speed=previousSpeed=acceleration=0;HorizontalSpeed=0;UpdateGauges();}
+        public void HoldVehicle(){Braking=false;Throttle=0;stopHold=0;speed=previousSpeed=acceleration=0;HorizontalSpeed=0;UpdateGauges();}
         void UpdateGauges(){ServiceGauge.Set(s.SpeedNeedle,Mathf.Clamp01(Speed*2.237f/60));ServiceGauge.Set(s.RevNeedle,EngineRunning?Mathf.Clamp01(.14f+Speed/30):0);}
         public void StopEngine() { FailedIgnition=false; EngineRunning = IsStarting = false; speed = 0; if (d.Audio != null) d.Audio.Engine(false); }
 
@@ -317,6 +321,7 @@ namespace ServiceGameV2
             StopEngine(); IgnitionDelayPending = false; SmokeThrottle = 0; System.Array.Clear(saidPark,0,saidPark.Length); RefillStamina();
             TeleportCar(point, rotation);
             EnterCar();
+            FovPull=0;stopHold=0;if(s.View)s.View.fieldOfView=68; /* V30 */
         }
         public void TeleportCar(Vector3 point, Quaternion rotation)
         {

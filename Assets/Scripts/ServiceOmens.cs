@@ -14,7 +14,7 @@ namespace ServiceGameV2 {
   public int ValeStage {get;private set;} public int ValeGlimpses {get;private set;} public Vector3 ValeFrom=>valeH; public Vector3 ValeTo=>valeE;
   bool valeDone;float valeDur=2.2f,valeT,valeSaidAt=-1,valeCheck,valeSeenFor;Vector3 valeE,valeH,valeBase;GameObject valeBody;
   public void Initialize(ServiceDirector director){d=director;}
-  public void ResetForShift(){StopAllCoroutines();Focusing=false;brakeLook=null;if(brakeOwns)EndBrake();brakeDone=false;brakePeak=0;System.Array.Clear(passed,0,6);passes=0;
+  public void ResetForShift(){StopAllCoroutines();KeyOff();Focusing=false;brakeLook=null;if(brakeOwns)EndBrake();if(d&&d.Player)d.Player.FovPull=0;brakeDone=false;brakePeak=0;System.Array.Clear(passed,0,6);passes=0;
    if(glimpseUntil>0&&d.Scene.Entity){var ag=d.Scene.Entity.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}
    if(ValeStage>0)EndVale(false);valeDone=false;ValeStage=0;ValeGlimpses=0;valeUpFor=valeClearFor=0;valeCreaked=false;valeSaidAt=-1;valeSeenFor=0;
    foreach(var l in killed)if(l)l.enabled=true;killed.Clear();foreach(var h in FindObjectsByType<ServiceHearth>(FindObjectsInactive.Include,FindObjectsSortMode.None))h.Relight();doorBeatHouse=-1;doorBeatAt=-1;doorBeatDone=false;DoorBeatRunning=false;
@@ -47,7 +47,7 @@ namespace ServiceGameV2 {
   // mirror, something stands in the road behind you. Let off the brake and it is gone. Never in the main view.
   bool brakeDone,brakeOwns,brakeGlanced;public int MirrorGlances {get;private set;}float brakePeak,brakeAt;Vector3 brakeCar;Coroutine brakeLook;public int BrakeFigures {get;private set;} public bool BrakeShowing=>brakeOwns;public static bool BrakeInTests;
   void BrakeFigure(){var ent=d.Scene.Entity;var pl=d.Player;var car=d.Scene.Car;if(!ent||!d.Vehicle||!car)return;
-   if(brakeOwns){bool late=Time.time-brakeAt>7f;var mv=car.position-brakeCar;bool held=pl.Braking||pl.Throttle<-.1f;
+   if(brakeOwns){bool late=Time.time-brakeAt>BrakeHold;var mv=car.position-brakeCar;bool held=pl.Braking||pl.Throttle<-.1f;
     if(!pl.InCar||!held||late||mv.magnitude>4f||Vector3.Dot(mv,-car.forward)>.5f||d.Horror.Active||d.Horror.Caught){if(late&&pl.InCar)d.Vehicle.Brownout(.3f);EndBrake();return;}
     if(!brakeGlanced&&brakeLook==null&&pl.Speed<1f){brakeGlanced=true;brakeLook=StartCoroutine(MirrorGlance());}return;}
    brakePeak=pl.Braking?Mathf.Max(brakePeak,pl.Speed):pl.Speed;
@@ -55,7 +55,7 @@ namespace ServiceGameV2 {
    if(d.NightIndex==1){int n=0;foreach(var e in d.Docket)if(e.Result!=ServiceResult.Pending)n++;if(n<2)return;}else if(d.ResultAt(1)==ServiceResult.Pending)return;
    var h=d.Horror;if((h.Phase!=PursuitPhase.Dormant&&h.Phase!=PursuitPhase.Escaped)||h.ReturnArmed||h.Active||h.Caught||ValeStage>0||glimpseUntil>0||(d.Blink&&d.Blink.Running)||(d.Walter&&d.Walter.Chasing)||(d.Scenes&&d.Scenes.OutsideShowing)||ent.activeSelf)return;
    if(d.Scene.Depot&&ServiceInteraction.InDepot(car.position,d.Scene.Depot.position))return;
-   brakePeak=0;var at=car.position-car.forward*(d.NightIndex==1?9f:3.3f);
+   brakePeak=0;var at=car.position-car.forward*(d.NightIndex==1?FarBack:NearBack);
    if(Physics.Raycast(at+Vector3.up*1.6f,Vector3.down,out var hit,5f,~((1<<8)|(1<<9)|(1<<10)),QueryTriggerInteraction.Ignore)&&!hit.transform.IsChildOf(car))at.y=hit.point.y;
    else if(UnityEngine.AI.NavMesh.SamplePosition(at,out var nh,2f,UnityEngine.AI.NavMesh.AllAreas))at=nh.position;
    var mc=d.Vehicle.MirrorCamera;if(!mc)return;var head=at+Vector3.up*1.55f;var vp=mc.WorldToViewportPoint(head);
@@ -66,10 +66,12 @@ namespace ServiceGameV2 {
    if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==v);
    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face:-car.forward));ent.SetActive(true);
    foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled)a.SetBool("Moving",false);Play(ent,"Watching",.1f);
-   brakeOwns=brakeDone=true;brakeAt=Time.time;brakeCar=car.position;BrakeFigures++;Fired++;brakeGlanced=false;d.Audio.MonsterFootstep(at);}
-  System.Collections.IEnumerator MirrorGlance(){Focusing=true;MirrorGlances++;float t=0;var g=d.Vehicle.MirrorGlass;
-   while(g&&t<1.1f&&brakeOwns&&d.Player.InCar&&d.Player.Speed<1f){t+=Time.deltaTime;d.Player.FocusOn(g.position,1f-Mathf.Exp(-Time.deltaTime*5f));yield return null;}Focusing=false;brakeLook=null;}
-  void EndBrake(){if(!brakeOwns)return;brakeOwns=false;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}
+   brakeOwns=brakeDone=true;brakeAt=Time.time;brakeCar=car.position;BrakeFigures++;Fired++;brakeGlanced=false;d.Audio.MonsterFootstep(at);
+   {float sag=(d.NightIndex>=2?NearSag:1f)*(v==3?1f:PaleSag);if(sag<.95f){d.Vehicle.BrakeLampSag=sag;d.Vehicle.Brownout(.25f);}}} /* right behind the car the lamps would burn it out: they sag as it arrives */
+  public static float GlanceFov=32f,NearSag=.34f,PaleSag=.45f,FarBack=7.5f,NearBack=5.2f,BrakeHold=7f,GlanceHold=2.6f;
+  System.Collections.IEnumerator MirrorGlance(){Focusing=true;MirrorGlances++;float t=0;d.Player.FovPull=GlanceFov;
+   while(t<GlanceHold&&brakeOwns&&d.Player.InCar&&d.Player.Speed<1f){t+=Time.deltaTime;d.Player.FocusOn(d.Vehicle.MirrorPoint,1f-Mathf.Exp(-Time.deltaTime*5f));yield return null;}d.Player.FovPull=0;Focusing=false;brakeLook=null;}
+  void EndBrake(){if(!brakeOwns)return;brakeOwns=false;if(d.Vehicle)d.Vehicle.BrakeLampSag=1f;d.Player.FovPull=0;if(d.PaperOpen&&d.Scene.View)d.Scene.View.fieldOfView=68;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}
    var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}}
   void Update(){
    if(!d||d.Phase!=ServicePhase.Playing)return;var walker=d.Scene.Walker.transform.position;PassServed();BrakeFigure();
@@ -137,15 +139,19 @@ namespace ServiceGameV2 {
     if(Physics.Raycast(at+Vector3.up*20,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore))at.y=hit.point.y;
     var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
     if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==0);
-    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;glimpseUntil=Time.time+2.0f;Fired++;
+    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;glimpseUntil=Time.time+2.0f;Fired++;KeyOn(at);
     foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",false);a.speed=.6f;}
     return;}
    // gone before you're level with it
    if(Time.time>glimpseUntil||Vector3.Distance(car.position,glimpseAt)<13)EndGlimpse();
   }
-  void EndGlimpse(){var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;}treelineDone=true;glimpseUntil=0;glimpseSaidAt=Time.time+1.4f;}
+  Light glimpseLight;public static float GlimpseKey=22f; /* the treeline creature is pale: a touch is enough (100 made it glow) */
+  public void KeyOn(Vector3 at){var car=d.Scene.Car;if(!glimpseLight){var go=new GameObject("V30 glimpse key light");go.transform.SetParent(transform,false);glimpseLight=go.AddComponent<Light>();glimpseLight.type=LightType.Spot;glimpseLight.color=new Color(1f,.91f,.73f);glimpseLight.range=9f;glimpseLight.spotAngle=36f;glimpseLight.innerSpotAngle=22f;glimpseLight.shadows=LightShadows.None;}
+   var toCar=car.position-at;toCar.y=0;var from=at+toCar.normalized*5.5f+Vector3.up*.8f;glimpseLight.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at+Vector3.up*1.3f-from));glimpseLight.intensity=GlimpseKey;glimpseLight.enabled=true;}
+  public void KeyOff(){if(glimpseLight)glimpseLight.enabled=false;}
+  void EndGlimpse(){KeyOff();var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;}treelineDone=true;glimpseUntil=0;glimpseSaidAt=Time.time+1.4f;}
   // ---- V22 Vale hall glimpse
-  public void CancelGlimpses(){if(ValeStage>0)EndVale(false);brakeOwns=false;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}}
+  public void CancelGlimpses(){if(ValeStage>0)EndVale(false);if(brakeOwns){brakeOwns=false;if(d.Vehicle)d.Vehicle.BrakeLampSag=1f;d.Player.FovPull=0;}if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}}
   // Where it steps out to (E) and back to (H): 1.3 m along the walkable path from the room doorway (EntitySpawn) toward
   // the player, on the same floor; H a metre back inside the room. Shared with the editor probe (unity.sh Vale22).
   public static bool ValePoints(ServiceProperty p,Vector3 eye,out Vector3 E,out Vector3 H,Transform observer=null){

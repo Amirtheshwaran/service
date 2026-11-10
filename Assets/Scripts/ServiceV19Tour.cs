@@ -172,7 +172,11 @@ namespace ServiceGameV2 {
    // V28: down the drive, the way a person runs it (the shortest walk to the car can cut through the woods and the brush)
    {var A=p.ApproachRoute;if(A!=null&&A.Length>3){int k=Nearest(A.ToList(),d.Scene.Walker.transform.position);for(int i=k-2;i>=0&&!d.Horror.Caught&&!d.CanEnterCar;i-=3)yield return Walk(A[i],"down the drive "+p.Index,true,8,()=>d.Horror.Caught||d.CanEnterCar);}}yield return Walk(d.Scene.Car.position-d.Scene.Car.right*2.2f,"flee to the car "+p.Index,true,30,()=>d.Horror.Caught);
    d.Player.SmokeLookBack=0;{var ag=d.Horror.Agent;Note($"at the car: creature {(ag?Vector3.Distance(ag.transform.position,d.Scene.Walker.transform.position):-1):F1} m behind, stamina {d.Player.Stamina:F2}, winded {d.Player.WindedCount} times, caught {d.Horror.Caught}");}
-   d.Player.EnterCar();yield return Wait(.4f);float t=Time.time+6;while(Time.time<t&&!d.Horror.Caught){d.Player.SmokeThrottle=-1;d.Player.SmokeSteering=.3f;yield return null;}d.Player.SmokeThrottle=0;d.Player.SmokeSteering=0;d.Player.SmokeBrake=true;yield return Wait(1.5f);d.Player.SmokeBrake=false;Note($"after flight: caught={d.Horror.Caught} active={d.Horror.Active} phase={d.Horror.Phase}");}
+   d.Player.EnterCar();yield return Wait(.4f);
+   if(d.Horror.Lingering){var la=d.Horror.Agent;float u=Time.time+11f;while(Time.time<u&&d.Horror.Lingering&&!d.Horror.LingerStanding){if(la)d.Player.FocusOn(la.transform.position+Vector3.up*1.3f,1-Mathf.Exp(-Time.deltaTime*4f));yield return null;}
+    Note($"in the car: it came on and stands {(la?Vector3.Distance(Flat(la.transform.position),Flat(d.Scene.Car.position)):-1):F1} m off (standing {d.Horror.LingerStanding})");
+    float u2=Time.time+3.2f;while(Time.time<u2){if(la&&d.Horror.Lingering)d.Player.FocusOn(la.transform.position+Vector3.up*1.3f,1-Mathf.Exp(-Time.deltaTime*4f));yield return null;}}
+   float t=Time.time+6;while(Time.time<t&&!d.Horror.Caught){d.Player.SmokeThrottle=-1;d.Player.SmokeSteering=.3f;yield return null;}d.Player.SmokeThrottle=0;d.Player.SmokeSteering=0;d.Player.SmokeBrake=true;yield return Wait(1.5f);d.Player.SmokeBrake=false;Note($"after flight: caught={d.Horror.Caught} active={d.Horror.Active} phase={d.Horror.Phase}");}
   IEnumerator Main(){
    yield return Wait(1.5f);var ui=d.transform.Find("Service interface");if(ui)ui.gameObject.SetActive(true);
    ServiceDialogue.TourPacing=true;if(d.Story)d.Story.ResetRoute();
@@ -262,7 +266,7 @@ namespace ServiceGameV2 {
     {var lr=d.Scene.LateRoute;string Pt(Vector3 v)=>$"({v.x:F1},{v.z:F1})";Note("r9 late route "+(lr==null?"none":string.Join(" ",lr.Where(t=>t).Select(t=>Pt(t.position)))));Note("r9 late mesh line ends "+(late.Count>0?Pt(late[0])+" .. "+Pt(late[late.Count-1]):"none")+", cut "+cut);
      Note("r9 approach "+string.Join(" ",p.ApproachRoute.Select(Pt))+" gate "+Pt(p.Gate.position)+" driveLength "+p.DriveLength.ToString("F1"));
      Note("r9 seg tail "+string.Join(" ",seg.Skip(Mathf.Max(0,seg.Count-8)).Select(v=>Pt(v)+" ex "+d.Player.Roads.Excess(v).ToString("F1"))));}
-    d.Player.TeleportCar(seg[0]+Vector3.up*.3f,Quaternion.LookRotation(Flat(seg[1]-seg[0])));yield return Wait(.5f);yield return Drive(seg,10,"Route 9 to the parcel",true,140);Note($"roadside blink: shows {d.Blink.Shows}, last spot {d.Blink.LastSpot}; {d.Blink.RoadDebug}");
+    d.Player.TeleportCar(seg[0]+Vector3.up*.3f,Quaternion.LookRotation(Flat(seg[1]-seg[0])));yield return Wait(.5f);yield return Drive(seg,10,"Route 9 to the parcel",true,140);Note($"radio came on by itself: {d.Vehicle.AutoOns} (on {d.Vehicle.RadioOn}, drift {d.Vehicle.Drift:F2})");Note($"roadside blink: shows {d.Blink.Shows}, last spot {d.Blink.LastSpot}; {d.Blink.RoadDebug}");
     yield return ExitCar();yield return ToDoor(p);yield return ReadNote(p);yield return Knock(p);yield return Deliver(p);
     {float ts=Time.time+25;while(Time.time<ts&&!d.Scenes.PageOpen)yield return null;Note("summons up: "+d.Scenes.PageOpen);yield return Wait(12f);if(d.Scenes.PageOpen){d.Scenes.SmokeClosePage();Note("put the summons down");}}
     // V27: the last house - the page, the dark, her voice behind you; turn round to it; the jumpscare; the ending
@@ -372,6 +376,23 @@ namespace ServiceGameV2 {
      d.Player.SmokePlaceWalker(at);d.Player.SmokeLook(y0,8f);yield return Wait(.6f);Note(label);
      float tt=0;while(tt<6.5f){tt+=Time.deltaTime;d.Player.SmokeLook(Mathf.Lerp(y0,y1,Mathf.SmoothStep(0,1,tt/6.5f)),8f);yield return null;}yield return Wait(.8f);}
     End();}
+   if(Want("24")){d.BeginShift(1);d.PaperOpen=false;NoCard();d.Docket.Find(e=>e.Property==0).Result=ServiceResult.Served;Begin("24-night2-the-road");
+    var line=RoadLine();var north=Lane(line,false);var am=FindAnyObjectByType<ServiceAmbience27>();var car=d.Scene.Car;int i0=1,iH=Nearest(line,P(3).Mailbox.position);
+    d.Player.TeleportCar(north[i0]+Vector3.up*.3f,Quaternion.LookRotation(Flat(north[i0+1]-north[i0])));yield return Wait(.5f);d.Player.StartEngine();{float u=Time.time+4;while(Time.time<u&&!d.Player.EngineRunning)yield return null;}
+    if(!d.Vehicle.RadioOn)d.Vehicle.ToggleRadio();
+    // past Correll's (served): the lights stutter. On toward Harrow's (not served yet): the radio sags - hiss, and breath in it
+    int po=d.Omens.PassOuts;yield return Drive(north.GetRange(i0,iH-i0+1),8f,"past Correll's to Harrow's mailbox");
+    Note($"passing Correll's: lights stuttered {d.Omens.PassOuts>po} (brownouts {d.Vehicle.Brownouts}); radio drift at Harrow's {d.Vehicle.Drift:F2}");yield return Wait(4f);
+    // his papers down (as if): the radio clears. Sit a moment: two taps on the roof
+    d.Docket.Find(e=>e.Property==3).Result=ServiceResult.LeftAtDoor;yield return Wait(1.5f);if(d.Vehicle.RadioOn)d.Vehicle.ToggleRadio();
+    {int t0=am?am.RoofTaps:0;float u=Time.time+70f;while(Time.time<u&&am&&am.RoofTaps==t0)yield return null;Note("roof taps: "+(am&&am.RoofTaps>t0)+", notice \""+d.Notice+"\"");yield return Wait(4.5f);}
+    yield return ExitCar();yield return Look(car.position-car.forward*12f+Vector3.up,1.4f);yield return Wait(2.5f);yield return Look(car.position+Vector3.up*1.1f,1f);
+    d.Player.EnterCar();yield return Wait(.8f);d.Player.StartEngine();{float u=Time.time+5;while(Time.time<u&&!d.Player.EngineRunning)yield return null;}
+    // on up the road; brake hard on the stretch past Vale's: in the red of the brake lights, in the mirror
+    int iB=Mathf.Min(iH+7,north.Count-2);int bf=d.Omens.BrakeFigures;yield return Drive(north.GetRange(iH,iB-iH+1),9.5f,"north to the straight",false);
+    d.Player.SmokeThrottle=0;d.Player.SmokeBrake=true;{float u=Time.time+5;while(Time.time<u&&d.Player.Speed>.3f)yield return null;}
+    Note($"braked: figure {d.Omens.BrakeFigures>bf}, showing {d.Omens.BrakeShowing}, lamp {d.Vehicle.BrakeLight:F0}");yield return Wait(4.5f);
+    Note($"glances at the mirror {d.Omens.MirrorGlances}, still showing {d.Omens.BrakeShowing}");d.Player.SmokeBrake=false;yield return Wait(2.5f);End();}
    if(Want("12")){Begin("12-menus-title-options-pause");var menus=FindAnyObjectByType<ServiceMenus>();d.Title();Note("title, intro card");yield return Wait(7f);Note("menus "+(menus?menus.SmokeState:"missing"));
     if(menus){yield return Wait(3f);
      menus.SmokeSelect("NEW ROUTE");yield return Wait(.9f);menus.SmokeSelect("OPTIONS");yield return Wait(.9f);menus.SmokeSelect("QUIT");yield return Wait(.9f);menus.SmokeSelect("OPTIONS");yield return Wait(.7f);menus.SmokeSubmit();Note("options "+menus.SmokeState);yield return Wait(2f);

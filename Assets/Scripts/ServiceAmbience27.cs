@@ -46,7 +46,7 @@ namespace ServiceGameV2 {
    if(overhead&&speed>.5f&&Time.time>nextHunt&&string.IsNullOrEmpty(d.Notice)&&!d.Busy&&!d.Focusing&&!(d.Scenes&&d.Scenes.BuildingUp)){ceilY=cy;huntSteps=Random.Range(4,7);huntStepAt=Time.time+.3f;nextHunt=Time.time+Random.Range(14f,22f)/pace;return true;}
    return false;}
   System.Collections.IEnumerator Listen(Vector3 at){yield return new WaitForSeconds(1.3f);if(!d.Horror.Active)d.Audio.Muffled("woodstress",at,.12f,.75f,900f);}
-  bool roofDone;int roofNight=-1;float parkedFor;public int RoofTaps {get;private set;} public Vector3 LastRoofTap {get;private set;} public static bool RoofInTests;
+  bool roofDone;int roofNight=-1;float parkedFor;public int RoofTaps {get;private set;} public int RoofTapsPlayed {get;private set;} public Vector3 LastRoofTap {get;private set;} public static bool RoofInTests;
   void Roof(bool car,bool threat){if(roofNight!=d.NightIndex){roofNight=d.NightIndex;roofDone=false;}
    var cp=d.Scene.Car.position;bool ok=!roofDone&&car&&!threat&&d.NightIndex>=1&&!d.Busy&&!d.PaperOpen&&string.IsNullOrEmpty(d.Notice)&&!(d.Blink&&d.Blink.Running)&&d.Player.Speed<=.3f&&!(d.IsSmoke&&!d.IsTour&&!RoofInTests)&&!(d.Scene.Depot&&ServiceInteraction.InDepot(cp,d.Scene.Depot.position));
    if(ok){ServiceProperty near=null;float nd=70f;foreach(var p in d.Scene.Properties){if(!p||!p.Door)continue;float dd=Vector3.Distance(cp,p.Door.position);if(p.Mailbox)dd=Mathf.Min(dd,Vector3.Distance(cp,p.Mailbox.position)+8f);if(dd<nd){nd=dd;near=p;}} /* V30: parked at the road end of a long drive counts */ok=near&&near.Index!=2&&d.ResultAt(near.Index)!=ServiceResult.Pending;}
@@ -54,7 +54,7 @@ namespace ServiceGameV2 {
   bool Threat()=>d.Horror.Active||d.Horror.Caught||d.Horror.Lingering||(d.Walter&&d.Walter.Chasing);
   System.Collections.IEnumerator RoofRun(){RoofTaps++;if(d.Audio)d.Audio.Quiet(4f,.8f);yield return new WaitForSeconds(1.1f);if(!d.Player.InCar||Threat())yield break;var car=d.Scene.Car;
    var at=d.NightIndex>=2?car.position-car.right*.95f+Vector3.up*1.25f:car.position+car.up*1.62f-car.forward*.35f;LastRoofTap=at;
-   d.Audio.HorrorAt("taps",at,.42f,1.08f);yield return new WaitForSeconds(.32f);if(!d.Player.InCar||Threat())yield break;d.Audio.HorrorAt("taps",at,.38f,1.12f);if(d.Vehicle)d.Vehicle.Brownout(.25f);if(d.Story)d.Story.Unlock("taps");
+   d.Audio.HorrorAt("taps",at,.42f,1.08f);yield return new WaitForSeconds(.32f);if(!d.Player.InCar||Threat())yield break;d.Audio.HorrorAt("taps",at,.38f,1.12f);if(d.Vehicle)d.Vehicle.Brownout(.25f);if(d.Story)d.Story.Unlock("taps");RoofTapsPlayed++;
    float t=0;while(t<8f){t+=Time.deltaTime;if(!d.Player.InCar){var w=d.Scene.Walker.transform.position;var f=d.Scene.View.transform.forward;f.y=0;d.Audio.HorrorAt("leaves",w-(f.sqrMagnitude>.001f?f.normalized:Vector3.forward)*15f,.12f);yield break;}yield return null;}}
   public void ResetForShift(){StopAllCoroutines();roofDone=false;roofNight=-1;parkedFor=0;echoDone=false;echoNight=-1;echoStill=0;huntSteps=0;huntedIn=false;hunted=null;if(d&&d.Audio)d.Audio.EchoLeft=0;} /* V30 */
   void Update(){
