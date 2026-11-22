@@ -12,6 +12,8 @@ namespace ServiceGameV2 {
   int lastPresses;float steadyUntil;public float PanicLevel {get;private set;} /* V30 */
   ServiceDirector d;AudioSource drone,panic,watch,tape;AudioDistortionFilter grit;AudioClip[] panicClips,shockClips,breathClips;
   float threat,spike,nextBehind,staticFor;PursuitPhase lastPhase;bool windedSaid;
+  public static bool StutterInTests;public static float StutterNear=6f;public int TorchStutters {get;private set;} float nextStutter,burstT,dipLevel;int burstLeft;bool dipOn; /* V30 */
+  public float HandShake {get;private set;} /* V30: 0..1, the hand holding the torch shakes (ServiceHands) */
   public float Threat=>threat;public float GlitchLevel {get;private set;}public int BehindCues {get;private set;}public int Stings {get;private set;}
   public void Initialize(ServiceDirector director){
    d=director;var cam=d.Scene.View.transform;
@@ -24,7 +26,7 @@ namespace ServiceGameV2 {
   static void Fade(AudioSource s,float target,float rate){if(!s||!s.clip)return;s.volume=Mathf.MoveTowards(s.volume,target,rate*Time.unscaledDeltaTime);if(s.volume>0.001f&&!s.isPlaying){s.time=Random.Range(0,s.clip.length*.5f);s.Play();}else if(s.volume<=0.001f&&s.isPlaying)s.Stop();}
   void Update(){
    if(!d||d.Horror==null)return;var h=d.Horror;bool playing=d.Phase==ServicePhase.Playing;
-   if(!playing){ServiceCamcorder.Glitch=d.Phase==ServicePhase.Paused?0:ServiceCamcorder.Glitch*.9f;Fade(drone,0,2);Fade(panic,0,2);Fade(watch,0,1);Fade(tape,0,4);return;}
+   if(!playing){ServiceCamcorder.Glitch=d.Phase==ServicePhase.Paused?0:ServiceCamcorder.Glitch*.9f;Fade(drone,0,2);Fade(panic,0,2);Fade(watch,0,1);Fade(tape,0,4);ServiceTorchExposure.Stutter=1f;burstLeft=0;dipOn=false;HandShake=0;return;}
    var view=d.Scene.View.transform;float want=0;bool behind=false;float dist=99;
    if(h.Phase!=lastPhase){
     if(h.Phase==PursuitPhase.Reveal){spike=1;Sting(.55f);Jolt=Mathf.Max(Jolt,.6f);}
@@ -66,6 +68,16 @@ namespace ServiceGameV2 {
    Fade(panic,holding?Mathf.Lerp(.04f,.34f,h.Fear)*(Time.time<steadyUntil?.35f:1f):chase&&!pl.InCar?Mathf.Lerp(.16f,.40f,exert):h.Active?.08f:blown?Mathf.Lerp(0,.14f,1-pl.Stamina):0,chase?.6f:.25f);
    if(panic.isPlaying)panic.pitch=holding?Mathf.Lerp(.88f,1.12f,h.Fear):pl.Winded?.93f:1f;
    PanicLevel=panic.volume;
+   // V30 (Alien: Isolation, Outlast): lights falter near it - the car's lamps already brown out around it; the hand torch
+   // stutters when it is a few steps behind you in a chase, and when your nerve is going with the watcher at your back.
+   // The nearer it is the more often; FLASHES off keeps the torch steady.
+   {float rate=0;bool may=(!d.IsSmoke||d.IsTour||StutterInTests)&&d.Storm&&d.Storm.FlashesEnabled&&!pl.InCar;
+    if(may&&chase&&dist<StutterNear)rate=Mathf.Lerp(.6f,1.8f,1-Mathf.Clamp01((dist-1.5f)/(StutterNear-1.5f)));else if(may&&holding&&h.Fear>.55f)rate=Mathf.Lerp(.3f,1.2f,(h.Fear-.55f)/.45f);
+    if(rate>0&&burstLeft<=0&&Time.time>nextStutter&&Random.value<Time.deltaTime*rate){burstLeft=Random.Range(2,4);burstT=0;dipOn=false;nextStutter=Time.time+.8f;TorchStutters++;}
+    if(burstLeft>0){burstT-=Time.deltaTime;if(burstT<=0){dipOn=!dipOn;if(dipOn){dipLevel=Random.Range(.1f,.35f);burstT=Random.Range(.05f,.1f);}else{burstLeft--;burstT=Random.Range(.04f,.09f);}}}else dipOn=false;
+    ServiceTorchExposure.Stutter=dipOn?dipLevel:1f;}
+   // V30 (Outlast, RE7): your hand shakes - with the watcher at your back as your nerve goes, and held frozen on Bell's stairs
+   {float shakeTo=holding?Mathf.Clamp01((h.Fear-.15f)/.7f):d.Scenes&&d.Scenes.Frozen?.7f:0f;HandShake=Mathf.MoveTowards(HandShake,shakeTo,Time.deltaTime*(shakeTo>HandShake?1.5f:.8f));}
    if(chase&&pl.Winded&&!windedSaid&&string.IsNullOrEmpty(d.Notice)){windedSaid=true;d.Say(ServiceScript.ChaseWinded);}
    if(!h.Active)windedSaid=false;
    // tape static rides the worst tears
@@ -82,6 +94,6 @@ namespace ServiceGameV2 {
   public void Pulse(float amount){spike=Mathf.Max(spike,amount);Jolt=Mathf.Max(Jolt,amount);}
   public float Jolt {get;private set;} public float Tremor {get;private set;} /* V30: the view flinches; it trembles when it is close behind */
   float nextWear,wearUntil;
-  public void ResetForShift(){threat=spike=0;nextWear=wearUntil=0;ServiceCamcorder.Glitch=0;foreach(var s in new[]{drone,panic,watch,tape})if(s){s.Stop();s.volume=0;}}
+  public void ResetForShift(){threat=spike=0;nextWear=wearUntil=0;ServiceCamcorder.Glitch=0;ServiceTorchExposure.Stutter=1f;burstLeft=0;dipOn=false;nextStutter=0;HandShake=0;foreach(var s in new[]{drone,panic,watch,tape})if(s){s.Stop();s.volume=0;}}
  }
 }

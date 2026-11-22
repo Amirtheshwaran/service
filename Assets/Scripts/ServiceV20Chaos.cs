@@ -26,7 +26,7 @@ namespace ServiceGameV2 {
    foreach(var k in PrefKeys)prefs[k]=(PlayerPrefs.HasKey(k),PlayerPrefs.GetFloat(k,0),PlayerPrefs.GetInt(k,0));
    // the test window is usually not focused: keep running and keep reading the (injected) devices anyway
    Application.runInBackground=true;InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
-   Application.logMessageReceived+=OnLog;StartCoroutine(Main());
+   Application.logMessageReceived+=OnLog;if(Environment.GetCommandLineArgs().Contains("-chaosNoIntro")&&d.Presentation)typeof(ServicePresentation).GetField("skipped",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(d.Presentation,true);StartCoroutine(Main());
   }
   void OnLog(string msg,string stack,LogType type){if(type==LogType.Error||type==LogType.Exception||type==LogType.Assert)Fault("log-"+type,msg.Split('\n')[0]+" | "+(stack??"").Split('\n').FirstOrDefault());}
   void Note(string s){log.Add($"[{Time.realtimeSinceStartup,7:F1}] {scenario}: {s}");}
@@ -40,9 +40,11 @@ namespace ServiceGameV2 {
   IEnumerator Look(float seconds,Vector2 perFrame){float t=Time.realtimeSinceStartup+seconds;while(Time.realtimeSinceStartup<t){mouseDelta=perFrame;Push();yield return null;}}
   IEnumerator Real(float s){float t=Time.realtimeSinceStartup+s;while(Time.realtimeSinceStartup<t){Push();yield return null;}}
   // ---------- invariants, every frame
-  float offroadFor,dogCloseFor,valeFor;
+  float offroadFor,dogCloseFor,valeFor;readonly List<string> slow=new List<string>();bool lastIntro; /* V30 */
   void Update(){
    if(d==null)return;frames++;float dt=Time.realtimeSinceStartup-lastFrame;lastFrame=Time.realtimeSinceStartup;if(frames>30&&dt>.75f)Fault("hitch",$"{dt:F2} s frame");
+   if(Time.realtimeSinceStartup<90f&&slow.Count<80){bool iv=d.Presentation&&d.Presentation.IntroVisible;if(iv!=lastIntro){lastIntro=iv;slow.Add($"  {Time.realtimeSinceStartup:F2} s: intro {(iv?"shown":"over")} (frame {Time.frameCount}, phase {d.Phase})");}
+    if(dt>.08f&&frames>1)slow.Add($"  {Time.realtimeSinceStartup:F2} s: {dt*1000:F0} ms frame {Time.frameCount}, phase {d.Phase}, scenario {scenario}, gc {System.GC.CollectionCount(0)}, heap {System.GC.GetTotalMemory(false)/1048576} MB");} /* V30 */
    var w=d.Scene.Walker?d.Scene.Walker.transform.position:Vector3.zero;var car=d.Scene.Car;
    if(float.IsNaN(w.x)||float.IsNaN(w.y))Fault("nan","walker position NaN");
    if(car&&(float.IsNaN(car.position.x)||float.IsNaN(car.position.y)))Fault("nan","car position NaN");
@@ -166,6 +168,7 @@ namespace ServiceGameV2 {
    foreach(var kv in faults.OrderByDescending(x=>x.Value))lines.Add($"  x{kv.Value,-5} {kv.Key}   first: {(firstSeen.TryGetValue(kv.Key,out var f)?f:"")}");
    var edge=FindAnyObjectByType<ServiceWorldEdge>();if(edge)lines.Add($"  world-edge rescues: {edge.Rescues}");
    var menus=FindAnyObjectByType<ServiceMenus>();if(menus)lines.Add($"  quit chosen from the menu {menus.QuitRequests} times (counted, not obeyed)");
+   if(slow.Count>0){lines.Add("");lines.Add("Slow frames (over 80 ms) in the first 90 s:");lines.AddRange(slow);}
    lines.Add("");lines.Add("Log:");lines.AddRange(log);try{File.WriteAllLines(Path.Combine(dir,"chaos-report.txt"),lines);}catch{}}
   void Finish(){
    foreach(var k in PrefKeys){var v=prefs[k];if(!v.has)PlayerPrefs.DeleteKey(k);else if(k==ServiceCamcorder.Pref||k==ServiceGuideMarker27.Pref||k=="SERVICE.lightning")PlayerPrefs.SetInt(k,v.i);else PlayerPrefs.SetFloat(k,v.f);}PlayerPrefs.Save();

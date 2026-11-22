@@ -139,12 +139,14 @@ namespace ServiceGameV2 {
     if(Physics.Raycast(at+Vector3.up*20,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore))at.y=hit.point.y;
     var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
     if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==0);
-    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;glimpseUntil=Time.time+2.0f;Fired++;KeyOn(at);
+    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;glimpseUntil=Time.time+2.0f;Fired++;KeyOn(at);StartCoroutine(GlimpseFlash());
     foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",false);a.speed=.6f;}
     return;}
    // gone before you're level with it
    if(Time.time>glimpseUntil||Vector3.Distance(car.position,glimpseAt)<13)EndGlimpse();
   }
+  public int GlimpseFlashes {get;private set;}
+  System.Collections.IEnumerator GlimpseFlash(){yield return new WaitForSeconds(.35f);if(glimpseUntil>0&&d.Storm&&d.Storm.FlashesEnabled&&!(d.Audio&&d.Audio.Hush)&&d.Player.InCar){GlimpseFlashes++;d.Storm.TriggerLightning();}}
   Light glimpseLight;public static float GlimpseKey=22f; /* the treeline creature is pale: a touch is enough (100 made it glow) */
   public void KeyOn(Vector3 at){var car=d.Scene.Car;if(!glimpseLight){var go=new GameObject("V30 glimpse key light");go.transform.SetParent(transform,false);glimpseLight=go.AddComponent<Light>();glimpseLight.type=LightType.Spot;glimpseLight.color=new Color(1f,.91f,.73f);glimpseLight.range=9f;glimpseLight.spotAngle=36f;glimpseLight.innerSpotAngle=22f;glimpseLight.shadows=LightShadows.None;}
    var toCar=car.position-at;toCar.y=0;var from=at+toCar.normalized*5.5f+Vector3.up*.8f;glimpseLight.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at+Vector3.up*1.3f-from));glimpseLight.intensity=GlimpseKey;glimpseLight.enabled=true;}

@@ -190,8 +190,14 @@ namespace ServiceGameV2 {
   void Hide(Page p,bool instant){p.Group.alpha=0;p.Group.interactable=false;p.Group.blocksRaycasts=false;p.Root.gameObject.SetActive(false);}
   void Show(Page p){p.Root.gameObject.SetActive(true);p.Group.alpha=0;p.Shown=0;foreach(var it in p.Items){it.Reveal=0;it.Slide=0;}if(p==options)foreach(var t in tabs)foreach(var it in t.Items){it.Reveal=0;it.Slide=0;}}
 
+  // V30: the first showing of the title (the end of the intro card) built every page's words at once - a frame of 0.4 s
+  // to 1.4 s; they are built here, unseen, once the window has its size and while the screen is still black
+  bool warmed;public int Warmups {get;private set;}
+  void Warm(){var off=new List<Page>();foreach(var p in System.Linq.Enumerable.Concat(AllPages(),tabs))if(p!=null&&!p.Root.gameObject.activeSelf){off.Add(p);p.Root.gameObject.SetActive(true);}
+   Canvas.ForceUpdateCanvases();foreach(var p in off)p.Root.gameObject.SetActive(false);Warmups++;}
   void Update(){
    if(!d||!canvas)return;float dt=Dt;clock+=dt;
+   if(!warmed&&Time.frameCount>2&&Time.realtimeSinceStartup>=SettleUntil){warmed=true;Warm();}
    bool intro=d.Phase==ServicePhase.Title&&d.Presentation&&d.Presentation.IntroVisible;
    var nb=d.Phase==ServicePhase.Title&&!intro?View.Title:d.Phase==ServicePhase.Paused?View.Pause:View.None;
    if(nb!=baseView){baseView=nb;overlay=View.None;if(nb!=View.None&&shown!=View.None)Skip();}

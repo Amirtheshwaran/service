@@ -38,6 +38,7 @@ namespace ServiceGameV2 {
    if(Environment.GetCommandLineArgs().Contains("-smokeV28Only")){yield return V28();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-smokeV29Only")){yield return V29();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-smokeV30RoadOnly")){yield return V30Road();yield break;}
+   if(Environment.GetCommandLineArgs().Contains("-titleProbe")){yield return TitleProbe();yield break;}
    if(Environment.GetCommandLineArgs().Contains("-propDiff")){yield return PropDiff28();yield break;}
    // Story and cast: monsters only.
    Require(d.Scene.GetComponentsInChildren<Transform>(true).All(t=>!t.name.Contains("stalker")&&!t.name.Contains("Depot worker")),"No human stalker or depot worker in the county");
@@ -116,7 +117,7 @@ namespace ServiceGameV2 {
    var path=new NavMeshPath();Require(NavMesh.CalculatePath(a.position,b.position,NavMesh.AllAreas,path)&&path.status==NavMeshPathStatus.PathComplete,"Connected flight to "+target);float end=Time.time+giveUp;
    float traceAt=0;
    foreach(var c in path.corners){while(Vector2.Distance(new Vector2(d.Scene.Walker.transform.position.x,d.Scene.Walker.transform.position.z),new Vector2(c.x,c.z))>.35f){if(Time.time>end||stop()){d.Player.SmokeWalk=Vector2.zero;d.Player.SmokeSprint=false;yield break;}d.Player.SmokeFace(c);d.Player.SmokeSprint=sprint;d.Player.SmokeWalk=Vector2.up;
-     if(Time.time>traceAt){traceAt=Time.time+.5f;var ag=d.Horror.Agent;File.AppendAllText(Path.Combine(dir,"trace.txt"),$"{Time.time:F1} walker {d.Scene.Walker.transform.position} v {d.Player.HorizontalSpeed:F1} stam {d.Player.Stamina:F2} sprint {d.Player.Sprinting} | creature {(ag?ag.transform.position.ToString():"-")} gap {(ag?Vector3.Distance(ag.transform.position,d.Scene.Walker.transform.position):-1):F1} speed {(ag?ag.velocity.magnitude:0):F1} phase {d.Horror.Phase}"+System.Environment.NewLine);}
+     if(Time.time>traceAt){traceAt=Time.time+.5f;var ag=d.Horror.Agent;File.AppendAllText(Path.Combine(dir,"trace.txt"),$"{Time.time:F1} walker {d.Scene.Walker.transform.position} v {d.Player.HorizontalSpeed:F1} stam {d.Player.Stamina:F2} sprint {d.Player.Sprinting} | creature {(ag?ag.transform.position.ToString():"-")} gap {(ag?Vector3.Distance(ag.transform.position,d.Scene.Walker.transform.position):-1):F1} speed {(ag?ag.velocity.magnitude:0):F1} phase {d.Horror.Phase} | torch {(d.Scene.Flashlight?(d.Scene.Flashlight.enabled?"on":"OFF")+" i "+d.Scene.Flashlight.intensity.ToString("F1")+" aim "+Vector3.Angle(d.Scene.Flashlight.transform.forward,d.Scene.View.transform.forward).ToString("F0")+" pitch "+(Mathf.Asin(Mathf.Clamp(d.Scene.Flashlight.transform.forward.y,-1f,1f))*Mathf.Rad2Deg).ToString("F0"):"-")} near {(d.TorchExposure?d.TorchExposure.LastDistance:-1):F1} view pitch {(Mathf.Asin(Mathf.Clamp(d.Scene.View.transform.forward.y,-1f,1f))*Mathf.Rad2Deg):F0}"+System.Environment.NewLine);}
      yield return null;}}
    d.Player.SmokeWalk=Vector2.zero;d.Player.SmokeSprint=false;}
   static Vector3 FlatV(Vector3 v)=>new Vector3(v.x,0,v.z);
@@ -305,9 +306,9 @@ namespace ServiceGameV2 {
     Require(d.Books.Flight(p),"Bell's stairs found");var down=FlatV(d.Books.StairBottom-d.Books.StairTop).normalized;var top=d.Books.StairTop+Vector3.up*.3f;
     d.Player.SmokePlaceWalker(d.Books.StairBottom+down*4f);yield return new WaitForSeconds(.4f);yield return Face(top);
     float t=Time.time+8;while(Time.time<t&&d.Scenes.Freezes==fr){d.Player.SmokeFace(top);d.Player.SmokeWalk=FlatV(d.Scene.Walker.transform.position-d.Books.StairBottom).magnitude>1.6f?Vector2.up*.5f:Vector2.zero;yield return null;}d.Player.SmokeWalk=Vector2.zero;
-    yield return new WaitForSeconds(1.6f);bool held=d.Busy;var e=d.Scene.Entity;bool there=e.activeInHierarchy&&Vector3.Distance(e.transform.position,d.Books.StairTop)<1f;yield return Shot("v27-bell-landing");
+    yield return new WaitForSeconds(1.6f);bool held=d.Busy;float shook=d.Dread.HandShake;var e=d.Scene.Entity;bool there=e.activeInHierarchy&&Vector3.Distance(e.transform.position,d.Books.StairTop)<1f;yield return Shot("v27-bell-landing");
     var before=d.Scene.Walker.transform.position;d.Player.SmokeWalk=Vector2.up;yield return new WaitForSeconds(.8f);d.Player.SmokeWalk=Vector2.zero;float moved=FlatV(d.Scene.Walker.transform.position-before).magnitude;
-    Require(d.Scenes.Freezes==fr+1&&held&&there&&moved<.15f,"Bell's stairs: it is on the landing and you cannot move (held "+held+", on the landing "+there+", moved "+moved.ToString("F2")+" m)");
+    Require(d.Scenes.Freezes==fr+1&&held&&there&&moved<.15f&&shook>.5f,"Bell's stairs: it is on the landing and you cannot move, and your hand shakes (held "+held+", on the landing "+there+", moved "+moved.ToString("F2")+" m, shaking "+shook.ToString("F2")+")");
     yield return WaitFor(()=>d.Books.StairFalls>falls,10f);yield return WaitFor(()=>d.Notice==ServiceScript.StairBook,10f);
     Require(!e.activeInHierarchy&&!d.Busy&&d.Books.StairBook,"...it goes, and the book comes down the stairs");
     var bk=d.Books.StairBook;yield return WaitFor(()=>!d.Busy,6f);yield return new WaitForSeconds(.6f);
@@ -406,6 +407,17 @@ namespace ServiceGameV2 {
   static bool HudHas(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text.Contains(s));
   static bool HudText(string s)=>UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).Any(t=>t.gameObject.activeInHierarchy&&t.text==s);
   IEnumerator MirrorShot(string name){yield return new WaitForEndOfFrame();var tex=d.Vehicle.MirrorTexture;var prev=RenderTexture.active;RenderTexture.active=tex;var shot=new Texture2D(tex.width,tex.height,TextureFormat.RGB24,false);shot.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0);shot.Apply();RenderTexture.active=prev;File.WriteAllBytes(Path.Combine(dir,name+".png"),shot.EncodeToPNG());Destroy(shot);}
+  IEnumerator TitleProbe(){var log=new List<string>();
+   for(int pass=0;pass<3;pass++){if(pass==2){d.BeginShift(1);yield return new WaitForSeconds(3f);}
+    if(pass<2&&d.Presentation){var pt=typeof(ServicePresentation);pt.GetField("introElapsed",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(d.Presentation,0f);pt.GetField("skipped",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(d.Presentation,false);}
+    if(Environment.GetCommandLineArgs().Contains("-probeNoHud")){var hud=FindAnyObjectByType<ServiceHUD>();if(hud)hud.enabled=false;}if(Environment.GetCommandLineArgs().Contains("-probeNoMenus")){var mn=FindAnyObjectByType<ServiceMenus>();if(mn)mn.enabled=false;}
+    d.Title();float t0=Time.realtimeSinceStartup,last=t0;int g0=System.GC.CollectionCount(0);bool intro=true;int shot=-9;
+    while(Time.realtimeSinceStartup<t0+9f){yield return null;float now=Time.realtimeSinceStartup,dt=now-last;last=now;
+     bool iv=d.Presentation&&d.Presentation.IntroVisible;int gc=System.GC.CollectionCount(0);int sh=d.Presentation?d.Presentation.ShotIndex:-1;
+     if(dt>.05f||iv!=intro||gc!=g0||sh!=shot)log.Add($"pass {pass} t {now-t0:F2} dt {dt*1000:F0} ms intro {iv} shot {sh} gc+{gc-g0} heap {System.GC.GetTotalMemory(false)/1048576} MB phase {d.Phase} frame {Time.frameCount}");
+     intro=iv;g0=gc;shot=sh;}
+    {var hud=FindAnyObjectByType<ServiceHUD>(FindObjectsInactive.Include);if(hud)hud.enabled=true;var mn=FindAnyObjectByType<ServiceMenus>(FindObjectsInactive.Include);if(mn)mn.enabled=true;}}
+   File.WriteAllLines(Path.Combine(dir,"title-probe.txt"),log);}
   IEnumerator BrakeProbe(){var log=new List<string>();var lamp=d.Vehicle.BrakeLamp;var ent=d.Scene.Entity;var car=d.Scene.Car;var view=d.Scene.View;var p0=ent.transform.position;var r0=ent.transform.rotation;ServiceOmens.BrakeHold=999f;
    var gr=d.Vehicle.MirrorGlass.GetComponent<Renderer>();var mvp=view.WorldToViewportPoint(d.Vehicle.MirrorPoint);log.Add("glass bounds "+(gr?gr.bounds.size.ToString("F3"):"-")+" local scale "+d.Vehicle.MirrorGlass.lossyScale+" in view "+mvp+" fov "+view.fieldOfView+" glances "+d.Omens.MirrorGlances);
    System.Func<Vector3,float,IEnumerator> Hold=null;Hold=(pt,s)=>HoldLook(pt,s);
@@ -428,6 +440,9 @@ namespace ServiceGameV2 {
   IEnumerator HoldLook(Vector3 pt,float s){float u=Time.time+s;while(Time.time<u){d.Player.FocusOn(pt,1f);yield return null;}}
   // V30: the road pass (roof taps, brownout, radio drift, the brake-light figure, the creature that watches you go)
   IEnumerator V30Road(){
+   {int loud=0;foreach(var tm in FindObjectsByType<TextMesh>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(tm.font&&!tm.font.dynamic&&(tm.fontSize!=0||tm.fontStyle!=FontStyle.Normal))loud++;
+    Require(ServiceInstrumentText.Quieted>0&&loud==0,"World lettering in a baked font carries no ignored size override (it filled the log with warnings): "+ServiceInstrumentText.Quieted+" cleared, "+loud+" left");}
+   {var mn=FindAnyObjectByType<ServiceMenus>();Require(mn&&mn.Warmups==1,"The menu pages are built once, unseen, at start (the first showing of the title froze a frame for 0.4-1.4 s)");}
    var st=d.Story;
    // -- V30 road pass: parked at a finished house, two taps on the roof; passing a served house the lights stutter, never too far
    {var am=FindAnyObjectByType<ServiceAmbience27>();ServiceAmbience27.RoofInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var hp=d.Property(3);d.Docket.Find(e=>e.Property==3).Result=ServiceResult.LeftAtDoor;
@@ -496,6 +511,59 @@ namespace ServiceGameV2 {
     Require(lingers&&stands&&safe&&lgap>5f&&lgap<=ServiceHorror.LingerStand+.8f,"Get away in the car and it does not vanish - it comes on after you, stops a few metres off and stands there watching; it cannot get in (from "+from.ToString("F1")+" m to "+lgap.ToString("F1")+" m, lingers "+lingers+", stands "+stands+", safe "+safe+", ahead "+Vector3.Dot(car.forward,(ent.transform.position-car.position).normalized).ToString("F2")+", in view "+lv.x.ToString("F2")+" "+lv.y.ToString("F2")+")");
     if(!d.Player.TryExitCar())d.Player.SmokePlaceWalker(d.Scene.Car.position-d.Scene.Car.right*2.2f);yield return null;yield return null;bool gone=!d.Player.InCar&&!ent.activeSelf&&!d.Horror.Lingering;
     ServiceHorror.LingerInTests=false;Require(gone,"...and get out to look, and it is gone");d.Horror.ResetEncounter();d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30: night one, the drive home: the figure at the treeline, shown by a stroke of lightning, gone before you are level with it
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;foreach(var e in d.Docket)e.Result=ServiceResult.Served;bool fl=d.Storm.FlashesEnabled;d.Storm.FlashesEnabled=true;var om=d.Omens;var pl=d.Player;var ent=d.Scene.Entity;
+    var rt=d.Scene.Route;int i0=Mathf.Min(16,rt.Length-1);var a=rt[i0].position;var b=rt[i0-2].position;pl.TeleportCar(a+Vector3.up*.3f,Quaternion.LookRotation(FlatV(b-a)));yield return null;pl.StartEngine();yield return WaitFor(()=>pl.EngineRunning,5f);
+    int f0=om.GlimpseFlashes,l0=d.Storm.LightningCount,fired0=om.Fired;pl.SmokeSteering=0;pl.SmokeThrottle=1;yield return WaitFor(()=>om.Fired>fired0,8f);bool shown=ent.activeSelf&&om.Fired==fired0+1;
+    var tv=d.Scene.View.WorldToViewportPoint(ent.transform.position+Vector3.up*1.2f);float ahead=Vector3.Distance(FlatV(ent.transform.position),FlatV(d.Scene.Car.position));yield return new WaitForSeconds(.6f);
+    bool flashed=om.GlimpseFlashes==f0+1&&d.Storm.LightningCount>l0;pl.SmokeThrottle=0;pl.SmokeBrake=true;yield return new WaitForSeconds(2.4f);pl.SmokeBrake=false;bool gone=!ent.activeSelf;var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();
+    pl.StopEngine();d.Storm.FlashesEnabled=fl;
+    Require(shown&&flashed&&gone&&(!ag||ag.enabled)&&tv.z>0&&tv.x>.5f&&tv.x<.95f&&ahead>18f&&ahead<28f,"Night one, the drive home: a figure at the treeline - lightning shows it standing there - and it is gone before you are level with it (shown "+shown+", "+ahead.ToString("F0")+" m ahead at "+tv.x.ToString("F2")+" of the view, lightning "+flashed+", gone "+gone+")");
+    d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30: running, the torch beam drops to the ground ahead (a level beam lit nothing on an open drive); standing, it is level again
+   {d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);var A=p.ApproachRoute;Require(A!=null&&A.Length>6,"Morrow's drive has a walked line");int k=A.Length/2;
+    d.Player.SmokePlaceWalker(A[k]);yield return new WaitForSeconds(.4f);var torch=d.Scene.Flashlight;var view=d.Scene.View.transform;if(torch&&!torch.enabled)d.ToggleTorch();
+    System.Func<float> Dip=()=>(Mathf.Asin(Mathf.Clamp(view.forward.y,-1f,1f))-Mathf.Asin(Mathf.Clamp(torch.transform.forward.y,-1f,1f)))*Mathf.Rad2Deg;
+    d.Player.SmokeFace(A[k-3]);yield return new WaitForSeconds(.3f);float rest=Dip();d.Player.SmokeWalk=Vector2.up;d.Player.SmokeSprint=true;float maxDip=-99,minDip=99;float tr=Time.time+1.6f;
+    while(Time.time<tr){d.Player.SmokeFace(A[Mathf.Max(0,k-3)]);if(Time.time>tr-.7f){maxDip=Mathf.Max(maxDip,Dip());minDip=Mathf.Min(minDip,Dip());}yield return null;}
+    float runI=torch.intensity;bool on=torch.enabled;d.Player.SmokeWalk=Vector2.zero;d.Player.SmokeSprint=false;yield return new WaitForSeconds(1.2f);float after=Dip();
+    Require(on&&minDip>rest+ServiceHands.RunDip-5f&&maxDip<rest+ServiceHands.RunDip+5f&&maxDip-minDip>.8f&&Mathf.Abs(after-rest)<1.5f&&runI>ServiceTorchExposure.Throw*1.6f,"Running, the torch beam drops to the ground ahead and bounces with the stride; standing, it is level again (rest "+rest.ToString("F1")+", running "+minDip.ToString("F1")+".."+maxDip.ToString("F1")+", after "+after.ToString("F1")+" deg below the view; torch "+runI.ToString("F0")+")");
+    d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 round 26: out of breath and walking (the chase tour went black when the runner was winded), the beam stays on the ground ahead
+   {d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);var A=p.ApproachRoute;int k=A.Length-2;d.Player.SmokePlaceWalker(A[k]);yield return new WaitForSeconds(.4f);var torch=d.Scene.Flashlight;var view=d.Scene.View.transform;if(torch&&!torch.enabled)d.ToggleTorch();
+    System.Func<float> Dip=()=>(Mathf.Asin(Mathf.Clamp(view.forward.y,-1f,1f))-Mathf.Asin(Mathf.Clamp(torch.transform.forward.y,-1f,1f)))*Mathf.Rad2Deg;
+    d.Player.SmokeFace(A[0]);yield return new WaitForSeconds(.3f);float rest=Dip();d.Player.SmokeWalk=Vector2.up;d.Player.SmokeSprint=true;float tw=Time.time+9f;while(Time.time<tw&&!d.Player.Winded){d.Player.SmokeFace(A[0]);yield return null;}
+    bool winded=d.Player.Winded;d.Player.SmokeSprint=false;float minDip=99,spd=99,runI=0;float tr=Time.time+.8f;while(Time.time<tr){d.Player.SmokeFace(A[0]);if(Time.time>tr-.45f){minDip=Mathf.Min(minDip,Dip());spd=Mathf.Min(spd,d.Player.HorizontalSpeed);runI=torch.intensity;}yield return null;}
+    bool stillWinded=d.Player.Winded;d.Player.SmokeWalk=Vector2.zero;
+    Require(winded&&stillWinded&&spd>1.4f&&spd<3.5f&&minDip>rest+ServiceHands.RunDip-5f&&runI>ServiceTorchExposure.Throw*1.4f,"Out of breath and walking, the torch beam stays on the ground ahead (rest "+rest.ToString("F1")+", "+minDip.ToString("F1")+" deg below the view at "+spd.ToString("F1")+" m/s, winded "+stillWinded+", torch "+runI.ToString("F0")+")");
+    d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 round 24: in a chase the torch falters when it is a few steps behind you, holds steady when it is further back, and steadies when the chase ends
+   {bool fl=d.Storm.FlashesEnabled;d.Storm.FlashesEnabled=true;ServiceDread.StutterInTests=true;d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);d.Life.OpenDoor(p,true);yield return new WaitForSeconds(.5f);
+    var tp=p.TableApproach.position;d.Player.SmokePlaceWalker(tp);yield return new WaitForSeconds(.3f);d.Player.SmokeFace(tp+(tp-p.Door.position));yield return new WaitForSeconds(.3f);var torch=d.Scene.Flashlight;if(torch&&!torch.enabled)d.ToggleTorch();d.Horror.Begin(5);yield return WaitFor(()=>d.Horror.Phase==PursuitPhase.Chase,7f);
+    bool chased=d.Horror.Phase==PursuitPhase.Chase;var view=d.Scene.View.transform;var ag=d.Horror.Agent;var te=d.TorchExposure;
+    System.Func<float> Light=()=>torch&&torch.enabled&&te&&te.Scale>.001f?torch.intensity/(ServiceTorchExposure.Throw*te.Scale):1f; /* standing indoors: no run boost, no scene flicker */
+    System.Func<float,bool> Hold=m=>{if(!ag)return false;var f=FlatV(view.forward).normalized;var r=new Vector3(f.z,0,-f.x);float tol=Mathf.Min(1.6f,m*.35f);foreach(var dir in new[]{-f,(-f+r).normalized,(-f-r).normalized,r,-r}){if(UnityEngine.AI.NavMesh.SamplePosition(view.position+dir*m,out var hit,2.5f,UnityEngine.AI.NavMesh.AllAreas)&&Mathf.Abs(FlatV(hit.position-view.position).magnitude-m)<tol){ag.Warp(hit.position);return true;}}return false;};bool everCaught=false;
+    int s0=d.Dread.TorchStutters;float minNear=1f,tn=Time.time+6f;
+    while(Time.time<tn&&d.Horror.Active&&!d.Horror.Caught){Hold(3.4f);minNear=Mathf.Min(minNear,Light());yield return null;}everCaught|=d.Horror.Caught;
+    int near=d.Dread.TorchStutters-s0;int s1=-1;float minOut=1f,outAt=0,to=Time.time+3f;
+    while(Time.time<to&&d.Horror.Active&&!d.Horror.Caught){if(!Hold(8.5f)&&ag&&UnityEngine.AI.NavMesh.SamplePosition(p.Gate.position,out var gh,4f,UnityEngine.AI.NavMesh.AllAreas))ag.Warp(gh.position);if(Time.time>to-2.2f){if(s1<0){s1=d.Dread.TorchStutters;outAt=ag?Vector3.Distance(ag.transform.position,view.position):0;}minOut=Mathf.Min(minOut,Light());}yield return null;}everCaught|=d.Horror.Caught;
+    int outN=s1<0?-1:d.Dread.TorchStutters-s1;
+    {float tw=Time.time+5f;while(Time.time<tw&&d.Horror.Active&&!d.Horror.Caught&&ServiceTorchExposure.Stutter>=1f){Hold(3.4f);yield return null;}}
+    bool caught=everCaught||d.Horror.Caught;bool dipping=ServiceTorchExposure.Stutter<1f;d.Horror.ResetEncounter();float t1=Time.time,lastDip=0;while(Time.time<t1+1.2f){if(ServiceTorchExposure.Stutter<1f)lastDip=Time.time-t1;yield return null;}float endLight=Light();
+    Require(chased&&!caught&&near>=1&&minNear<.4f&&outN==0&&minOut>.99f&&outAt>6.5f&&dipping&&lastDip<.7f&&endLight>.99f,"In a chase the torch falters when it is a few steps behind you, holds steady when it is further back, and steadies when the chase ends (caught "+caught+", "+near+" falters at 3.4 m, light down to "+minNear.ToString("F2")+"; "+outN+" at "+outAt.ToString("F1")+" m, lowest "+minOut.ToString("F2")+"; ended mid-falter "+dipping+", last dip "+lastDip.ToString("F2")+" s after, light "+endLight.ToString("F2")+")");
+    d.Storm.FlashesEnabled=fl;ServiceDread.StutterInTests=false;d.BeginShift(0);d.PaperOpen=false;}
+   // -- V30 round 24: with the watcher at your back your hand shakes as your nerve goes - the torch light trembles - and steadies with it
+   {d.BeginShift(1);d.PaperOpen=false;var w3=d.Property(3);d.Player.SmokePlaceWalker(w3.TableApproach.position);yield return null;var torch=d.Scene.Flashlight;if(torch&&!torch.enabled)d.ToggleTorch();d.Horror.Begin(3);yield return null;
+    var view=d.Scene.View.transform;var away=view.position-(d.Horror.Agent.transform.position-view.position);yield return Face(away);
+    float tw=Time.time+12f;while(Time.time<tw&&!d.Horror.Caught&&d.Horror.Fear<.7f)yield return null;
+    float fear=d.Horror.Fear,shake=d.Dread.HandShake;float x0=99,x1=-99,y0=99,y1=-99;float ts=Time.time+.45f;
+    while(Time.time<ts&&!d.Horror.Caught){var lf=view.InverseTransformDirection(torch.transform.forward);x0=Mathf.Min(x0,lf.x);x1=Mathf.Max(x1,lf.x);y0=Mathf.Min(y0,lf.y);y1=Mathf.Max(y1,lf.y);yield return null;}
+    float spread=Mathf.Max(x1-x0,y1-y0)*Mathf.Rad2Deg;bool caught=d.Horror.Caught;
+    {float tc=Time.time+2.6f;while(Time.time<tc&&!d.Horror.Caught){d.Horror.SteadyNerve();yield return new WaitForSeconds(.12f);}}
+    float calmShake=d.Dread.HandShake;x0=99;x1=-99;y0=99;y1=-99;ts=Time.time+.45f;while(Time.time<ts&&!d.Horror.Caught){d.Horror.SteadyNerve();var lf=view.InverseTransformDirection(torch.transform.forward);x0=Mathf.Min(x0,lf.x);x1=Mathf.Max(x1,lf.x);y0=Mathf.Min(y0,lf.y);y1=Mathf.Max(y1,lf.y);yield return null;}
+    float calmSpread=Mathf.Max(x1-x0,y1-y0)*Mathf.Rad2Deg;d.Horror.ResetEncounter();yield return null;
+    Require(!caught&&fear>=.7f&&shake>.6f&&spread>.35f&&calmShake<.2f&&calmSpread<.2f,"With the watcher at your back your hand shakes as your nerve goes and steadies with it (fear "+fear.ToString("F2")+": shaking "+shake.ToString("F2")+", the beam moves "+spread.ToString("F2")+" deg; steadied: "+calmShake.ToString("F2")+", "+calmSpread.ToString("F2")+" deg)");
+    d.BeginShift(0);d.PaperOpen=false;}
   }
   IEnumerator V29(){
    var st=d.Story;Require(st!=null,"V29: the story notes are installed");

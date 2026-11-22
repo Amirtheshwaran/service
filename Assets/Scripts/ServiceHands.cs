@@ -12,6 +12,8 @@ namespace ServiceGameV2 {
   public Transform EnvelopeGive; // V21: papers held out to a resident (Give)
   ServiceDirector d;Coroutine action;Renderer[] parts,envelopeParts,giveParts;bool shown=true;
   Vector3 restPos;Quaternion restRot,lastCam;Vector2 lag;float bob,bobWeight;
+  Transform beam;Quaternion beamRest;float runDip;public float BeamDip {get;private set;} public static float RunDip=18f,RunBounce=1.8f; /* V30 */
+  public static float ShakeDeg=1.5f,ShakeRate=11f;public float Shake {get;private set;} /* V30: the hand shakes (ServiceDread.HandShake) */
   public bool Gesturing {get;private set;}
   bool released; // V21: the papers have left the hand for the table (ServiceDirector.Place)
   public void ReleasePaper(){released=true;foreach(var r in envelopeParts)if(r)r.enabled=false;}
@@ -40,7 +42,11 @@ namespace ServiceGameV2 {
    float swing=1+Mathf.Clamp01((speed-3.4f)/2f)*.9f;var bobOffset=new Vector3(Mathf.Sin(bob)*.0035f*swing,-Mathf.Abs(Mathf.Cos(bob))*.0045f*swing,0)*bobWeight;
    var breathe=new Vector3(0,Mathf.Sin(Time.time*1.3f)*.0008f,0);
    Sway.localPosition=restPos+bobOffset+breathe;
-   Sway.localRotation=restRot*Quaternion.Euler(lag.y*.6f,lag.x*.6f,-lag.x*.35f);
+   float sh=d.Dread?d.Dread.HandShake:0f;Vector3 shake=Vector3.zero;if(sh>.001f){float n=Time.time*ShakeRate;shake=new Vector3(Mathf.PerlinNoise(n,.37f)-.5f,Mathf.PerlinNoise(.71f,n)-.5f,Mathf.PerlinNoise(n,1.93f)-.5f)*2f*ShakeDeg*sh;}Shake=sh;
+   Sway.localRotation=restRot*Quaternion.Euler(lag.y*.6f+shake.x,lag.x*.6f+shake.y,-lag.x*.35f+shake.z*.5f);
+   if(!beam&&d.Scene.Flashlight){beam=d.Scene.Flashlight.transform;beamRest=beam.localRotation;}
+   if(beam){bool chase=d.Horror&&d.Horror.Active&&d.Horror.Phase==PursuitPhase.Chase;float want=!d.Player.InCar&&!Gesturing&&(d.Player.Running&&speed>3f||speed>1.4f&&(d.Player.Winded||chase))?1f:0f; /* V30: winded or chased, a walk keeps the beam down too */runDip=Mathf.MoveTowards(runDip,want,dt*(want>runDip?3.5f:2.5f));
+    beam.localRotation=beamRest;if(runDip>.001f)beam.rotation=Quaternion.AngleAxis(runDip*(RunDip+Mathf.Sin(bob*2f)*RunBounce),cam.right)*beam.rotation;BeamDip=runDip;}
   }
   // Older call sites: knock, or set the papers down.
   public void Interact(bool knock){Play(knock?"Knock":"Place");}
