@@ -86,8 +86,9 @@ namespace ServiceGameV2 {
   // ---- the hospital, on the pager (one page at the start of each night, the last in the last house)
   public static string Clock12(System.DateTime t)=>t.ToString("h:mm tt",System.Globalization.CultureInfo.InvariantCulture);
   IEnumerator Pager(int night){var line=new[]{ServiceScript.Pager0,ServiceScript.Pager1,ServiceScript.Pager2}[Mathf.Clamp(night,0,2)];var thought=new[]{ServiceScript.PagerThought0,ServiceScript.PagerThought1,ServiceScript.PagerThought2}[Mathf.Clamp(night,0,2)];
-   d.Audio.HorrorAt("pager",d.Scene.View.transform.position+d.Scene.View.transform.right*.3f-Vector3.up*.3f,.5f);yield return new WaitForSeconds(.6f);{float w0=0;while(!string.IsNullOrEmpty(d.Notice)&&w0<12f){w0+=Time.deltaTime;yield return null;}}LastPager=line;d.Say(line);if(d.Story)d.Story.Unlock(night==0?"sofia":night==1?"june":null);
-   yield return new WaitForSeconds(7.5f);{float w=0;while(!string.IsNullOrEmpty(d.Notice)&&d.Notice!=line&&w<10f){w+=Time.deltaTime;yield return null;}}d.Say(thought);}
+   d.Audio.HorrorAt("pager",d.Scene.View.transform.position+d.Scene.View.transform.right*.3f-Vector3.up*.3f,.5f);yield return new WaitForSeconds(.6f);{float w0=0;while(!string.IsNullOrEmpty(d.Notice)&&w0<12f){w0+=Time.deltaTime;yield return null;}}LastPager=line;d.Say(line);bool fresh=d.Story&&d.Story.Unlock(night==0?"sofia":night==1?"june":null,true); /* V30: quiet - the TAB prompt waits for the thought */
+   yield return new WaitForSeconds(7.5f);{float w=0;while((d.PaperOpen||(d.Timecard&&d.Timecard.Blocking)||!string.IsNullOrEmpty(d.Notice)&&d.Notice!=line)&&w<20f){w+=Time.deltaTime;yield return null;}}d.Say(thought);
+   {float w2=0;while(d.Notice==thought&&w2<10f){w2+=Time.deltaTime;yield return null;}}if(fresh&&d.Story)d.Story.Nudge();}
   // ---- Harrow's, night two: footsteps behind you before the breathing
   // V30 (Alien: Isolation - show where the threat is before it hunts): night three, the first time you are upstairs at
   // Vale's, the house goes quiet, something breathes behind the shut door, the torch stutters and your eyes are turned to
@@ -136,6 +137,7 @@ namespace ServiceGameV2 {
    float until=Time.time+75f;
    while(true){if(Time.time>until||d.Horror.Active||d.Horror.Caught||d.Phase!=ServicePhase.Playing)yield break;var w=d.Scene.Walker.transform.position;
     if((d.Life&&d.Life.DoorOpenDegrees(1)>25f)||(!ServiceLife.Indoors(p,w)&&Vector3.Distance(w,p.Door.position)<16f))break;yield return null;}
+   {var w2=d.Scene.Walker.transform.position;if(Vector3.Dot(w2-p.OpeningCentre,o)>2f)yield break;} /* V30: already out on her walk - no reveal behind you */
    var ent=d.Scene.Entity;if(!ent)yield break;var at=p.OpeningCentre+o*5.5f;if(UnityEngine.AI.NavMesh.SamplePosition(at,out var nh,2.5f,UnityEngine.AI.NavMesh.AllAreas))at=nh.position;
    var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
    if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==Mathf.Clamp(p.CreatureVariant,0,d.Scene.EntityVariants.Length-1));
@@ -145,7 +147,7 @@ namespace ServiceGameV2 {
    float seen=0,t=0;var cam=d.Scene.View;while(t<2.6f&&seen<.45f){t+=Time.deltaTime;var vp=cam.WorldToViewportPoint(at+Vector3.up*1.4f);if(vp.z>0&&vp.x>.1f&&vp.x<.9f&&vp.y>.1f&&vp.y<.95f&&ServiceInteraction.Clear(cam.transform.position,at+Vector3.up*1.4f,null,d.Scene.Walker.transform))seen+=Time.deltaTime;
     if(d.Horror.Active||d.Horror.Caught){CancelOutside();yield break;}yield return null;}
    var torch=d.Scene.Flashlight;bool was=torch&&torch.enabled;if(torch)torch.enabled=false;yield return new WaitForSeconds(.3f);CancelOutside();if(torch)torch.enabled=was;
-   yield return new WaitForSeconds(.8f);d.Say(ServiceScript.ValeOutsideSeen);}
+   yield return new WaitForSeconds(.8f);if(seen>=.45f)d.Say(ServiceScript.ValeOutsideSeen);}
   public bool OutsideShowing=>borrowed;
   public void CancelOutside(){if(!borrowed)return;borrowed.SetActive(false);var agent=borrowed.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;borrowed=null;}
   float knockedEnd=1e9f;

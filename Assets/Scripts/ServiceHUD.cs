@@ -61,7 +61,7 @@ namespace ServiceGameV2 {
     staminaLabel=Label(new Rect(1050,660,200,20),"STAMINA",14,new Color(1,1,1,.85f),staminaLayer);staminaLabel.alignment=TextAnchor.LowerLeft;Shade(staminaLabel);
     Block(new Rect(1050,684,192,8),new Color(0,0,0,.6f),staminaLayer);staminaFill=Block(new Rect(1052,686,188,4),Color.white,staminaLayer);}
    staminaLayer.SetAsLastSibling();
-   var p=d.Player;bool show=d.Phase==ServicePhase.Playing&&p&&!p.InCar&&!d.PaperOpen&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Timecard&&d.Timecard.Blocking)&&!(d.Dialogue&&d.Dialogue.Active);
+   var p=d.Player;bool show=d.Phase==ServicePhase.Playing&&p&&!p.InCar&&!d.PaperOpen&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Timecard&&d.Timecard.Blocking)&&!(d.Dialogue&&d.Dialogue.Active)&&!(d.Scenes&&d.Scenes.FinaleRunning)&&!(d.Scare&&d.Scare.Playing);
    float st=p?Mathf.Clamp01(p.Stamina):1;if(p&&(st<.995f||p.Running))staminaBusy=Time.unscaledTime;
    float target=!show?0:Time.unscaledTime-staminaBusy<2f?1f:.38f;
    staminaGroup.alpha=Mathf.MoveTowards(staminaGroup.alpha,target,Time.unscaledDeltaTime*(target>staminaGroup.alpha?5f:p&&p.InCar?8f:1.5f));
@@ -189,14 +189,14 @@ namespace ServiceGameV2 {
    // V29: something new went into his notes - say so, top right, for a few seconds (Tab opens them)
    if(d.Story&&d.Story.Toast&&!d.Horror.Active&&!d.Horror.Caught)Label(new Rect(724,d.Player.InCar?88:28,512,24),d.Player.InCar?ServiceScript.NotesUpdated:ServiceScript.NotesUpdatedFoot,14,accent).alignment=TextAnchor.MiddleRight;
    // V20 objective (top left, Fears to Fathom style): the next address and where it lies from here.
-   if(!d.Horror.Active&&d.Guide&&d.Guide.Objective.Length>0&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Scenes&&d.Scenes.FinaleRunning)){Label(new Rect(44,28,760,26),d.Guide.Objective,15,new Color(.93f,.93f,.89f,.86f));if(d.Guide.Direction.Length>0){bool turn=d.Guide.Direction.Contains("BEHIND")||d.Guide.Direction.StartsWith("TURN");Label(new Rect(44,55,760,26),d.Guide.Direction,turn?16:13,turn?new Color(.93f,.80f,.55f,.96f):accent);}}
+   if(!d.Horror.Active&&d.Guide&&d.Guide.Objective.Length>0&&d.NoteOpen<0&&!d.Horror.Caught&&!(d.Scenes&&d.Scenes.FinaleRunning)&&!(d.Scenes&&d.Scenes.BuildingUp)){Label(new Rect(44,28,760,26),d.Guide.Objective,15,new Color(.93f,.93f,.89f,.86f));if(d.Guide.Direction.Length>0){bool turn=d.Guide.Direction.Contains("BEHIND")||d.Guide.Direction.StartsWith("TURN");Label(new Rect(44,55,760,26),d.Guide.Direction,turn?16:13,turn?new Color(.93f,.80f,.55f,.96f):accent);}}
    if(d.Horror.Active){
     if(!string.IsNullOrEmpty(d.Horror.Headline)){Label(new Rect(44,34,500,26),d.Horror.Headline.ToUpperInvariant(),15,accent);Rule(44,62,40,accent);}
     var line=Shade(Label(new Rect(205,568,870,78),string.IsNullOrEmpty(d.Notice)?d.Horror.Instruction:d.Notice,21));line.alignment=TextAnchor.MiddleCenter;line.fontStyle=FontStyle.Italic;
    }
    else if(!string.IsNullOrEmpty(d.Notice)&&!d.Horror.Caught&&!(d.Scenes&&d.Scenes.PageOpen)){
     bool posted=d.Notice.Contains("\n");
-    if(posted){Block(new Rect(298,399,684,230),new Color(panel.r*.6f,panel.g*.6f,panel.b*.6f,.97f));Rule(322,419,636,accent);Label(new Rect(328,433,624,178),d.Notice,22).alignment=TextAnchor.MiddleLeft;}
+    if(posted){Block(new Rect(298,399,684,230),new Color(panel.r*.6f,panel.g*.6f,panel.b*.6f,1f)); /* V30: the pager card was see-through */Rule(322,419,636,accent);Label(new Rect(328,433,624,178),d.Notice,22).alignment=TextAnchor.MiddleLeft;}
     else{var said=Shade(Label(new Rect(205,568,870,78),d.Notice,20,d.NoticeIsAction?new Color(.66f,.73f,.82f,.95f):(Color?)null));said.alignment=TextAnchor.MiddleCenter;if(d.NoticeIsAction)said.fontStyle=FontStyle.Italic;}
    }
    if(d.Horror.Phase==PursuitPhase.Attack){contactShade=Block(new Rect(-1000,-1000,3280,2720),Color.clear);}

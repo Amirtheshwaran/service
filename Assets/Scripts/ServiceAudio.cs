@@ -52,7 +52,7 @@ namespace ServiceGameV2
             engine.clip = Clip("engine"); engine.loop = true; engine.volume = .17f;
             ambience.clip = Resources.Load<AudioClip>("Audio/V17/crickets") ?? Pick("night"); ambience.loop = true; ambience.volume = .065f;
             // V17: recorded distant dogs (felix.blume, CC0) under the crickets.
-            var dogs = Source("Recorded distant dogs", d.Scene.View.transform, 0); dogs.clip = Resources.Load<AudioClip>("Audio/V17/distant_dogs"); dogs.loop = true; dogs.volume = .035f; if (dogs.clip != null) dogs.Play();
+            distantDogs = Source("Recorded distant dogs", d.Scene.View.transform, 0); distantDogs.clip = Resources.Load<AudioClip>("Audio/V17/distant_dogs"); distantDogs.loop = true; distantDogs.volume = .035f; if (distantDogs.clip != null) distantDogs.Play();
             if (ambience.clip != null) ambience.Play();
             room=Source("House room tone",d.Scene.View.transform,0);room.clip=Pick("roomtone");room.loop=true;room.volume=0;if(room.clip)room.Play();
             for(int i=1;i<d.Scene.Route.Length;i+=Mathf.Max(1,d.Scene.Route.Length/5)){
@@ -86,9 +86,11 @@ namespace ServiceGameV2
             if(pool.Length==0)return Clip(name);
             int last=previous.TryGetValue(name,out var n)?n:-1;int index=Random.Range(0,pool.Length);if(pool.Length>1&&index==last)index=(index+1)%pool.Length;previous[name]=index;return pool[index];
         }
+        AudioSource distantDogs; /* V30: kept, so the hush and the indoor mix reach it */
         void Update()
         {
             AudioListener.volume = silentTest ? 0 : Volume;
+            if (ignition && ignition.isPlaying && d.Phase != ServicePhase.Playing && d.Phase != ServicePhase.Paused) ignition.Stop(); /* V30 */
             SyncVehicleAudio();
             AudioListener.pause=d.Phase==ServicePhase.Paused;
             if(AudioListener.pause)return;
@@ -104,8 +106,9 @@ namespace ServiceGameV2
             bool inside = d.Player == null || d.Player.InCar;
             if(wind != null) wind.volume = Mathf.MoveTowards(wind.volume, (d.InsideVilla?.012f:inside ? .035f : .13f)*qm, Time.unscaledDeltaTime * .15f);
             if(ambience != null) ambience.volume = Mathf.MoveTowards(ambience.volume, (d.InsideVilla?.018f:d.NightIndex == 2 ? .012f : inside ? .045f : .13f)*qm, Time.unscaledDeltaTime * .1f);
+            if(distantDogs != null) distantDogs.volume = Mathf.MoveTowards(distantDogs.volume, (d.InsideVilla||inside ? .012f : .035f)*qm, Time.unscaledDeltaTime * .1f);
             if(room)room.volume=Mathf.MoveTowards(room.volume,(d.InsideVilla?.065f:0)*qm,Time.unscaledDeltaTime*(quietK>.05f?.2f:.06f));
-            if(Hush){foreach(var src in new[]{music,rain,wind,ambience,room})if(src)src.volume=0;foreach(var pocket in forestPockets)pocket.volume=0;return;} // V27: the last house goes silent
+            if(Hush){foreach(var src in new[]{music,rain,wind,ambience,room,distantDogs})if(src)src.volume=0;foreach(var pocket in forestPockets)pocket.volume=0;return;} // V27: the last house goes silent
             foreach(var pocket in forestPockets)pocket.volume=Mathf.MoveTowards(pocket.volume,inside||d.InsideVilla||d.Horror.Active||(d.Walter&&d.Walter.Chasing)?0:.045f,Time.unscaledDeltaTime*.025f);
             if(d.Phase==ServicePhase.Playing&&!inside&&!d.Horror.Active&&!(d.Walter&&d.Walter.Chasing)&&!d.PaperOpen){nextAtmosphere-=Time.deltaTime;if(nextAtmosphere<0){
                 nextAtmosphere=Random.Range(9f,19f);var heading=Quaternion.Euler(0,Random.Range(70f,290f),0)*d.Scene.View.transform.forward;heading.y=0;
@@ -165,13 +168,15 @@ namespace ServiceGameV2
         public void SyncVehicleAudio(){if(engine)engine.mute=d.Phase!=ServicePhase.Playing||d.PaperOpen;if(cabin)cabin.mute=d.PaperOpen;}
         public void CollisionAt(Vector3 position,float speed){At("collision",position,Mathf.Lerp(.38f,.95f,Mathf.Clamp01(speed/14)));CollisionsPlayed++;} // V27: a hit you hear
         public void DeliveryComplete(){var clip=Pick("complete");if(clip){cabin.PlayOneShot(clip,.28f);CompletionCues++;}}
-        public void Engine(bool on) { if (on && engine.clip != null) engine.Play(); else engine.Stop(); }
+        public void Engine(bool on) { if (on && engine.clip != null) engine.Play(); else { engine.Stop(); if (ignition) ignition.Stop(); } }
         public void EngineSpeed(float speed) { engine.volume = Mathf.Lerp(.12f, .25f, speed / 14); engine.pitch=Mathf.Lerp(.85f,1.4f,Mathf.Clamp01(speed/14)); }
         public void Ignition(bool delayed)
         {
             AudioClip clip = Clip(delayed ? "starter" : "start");
-            if (clip != null) cabin.PlayOneShot(clip, .4f);
+            if (clip == null) return; if (!ignition) { ignition = Source("Recorded ignition", cabin.transform, 0); ignition.loop = false; }
+            ignition.Stop(); ignition.clip = clip; ignition.volume = .4f; ignition.Play();
         }
+        AudioSource ignition; public bool IgnitionPlaying => ignition && ignition.isPlaying; /* V30: its own source, so a reset can cut it off */
         public void Paper() { AudioClip clip = Clip("paper"); if (clip != null) cabin.PlayOneShot(clip, .2f); }
         public void HorrorAt(string clip,Vector3 position,float volume){At(clip,position,volume);}
         public void Muffled(string clip,Vector3 at,float vol,float pitch,float cutoff){var c=Pick(clip);if(!c)return;var s=Source("Recorded "+clip,transform,1);s.transform.position=at;s.clip=c;s.volume=vol;s.pitch=pitch;s.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency=cutoff;s.Play();Destroy(s.gameObject,c.length/Mathf.Max(.1f,pitch)+.1f);}

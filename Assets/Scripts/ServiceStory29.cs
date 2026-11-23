@@ -17,7 +17,8 @@ namespace ServiceGameV2 {
   public void Reload(){transient=false;Load();} // V29 (review): once the director knows it is a chaos run, its own notes
   // V29 (review): a chapter picked from the title starts from that night's plain baseline and never writes over the saved
   // route's notes; continuing the route reads them back
-  bool transient;public void BeginChapter(){known.Clear();NewAt=-99;transient=true;}public void ContinueRoute(){Reload();NewAt=-99;}
+  bool transient;readonly List<string> chapterFiled=new List<string>(); /* V30: what a chapter run has filed so far (never saved) */
+  public void BeginChapter(){known.Clear();chapterFiled.Clear();NewAt=-99;transient=true;}public void CommitChapter(){chapterFiled.Clear();chapterFiled.AddRange(known);}public void ContinueRoute(){Reload();NewAt=-99;}
   // V29 (review): restarting a night or quitting to the title stops a pending "who it was" line and the music box
   public void ResetForShift(){StopAllCoroutines();fading=null;if(box)box.Stop();}
 
@@ -29,7 +30,7 @@ namespace ServiceGameV2 {
   public bool Toast=>Time.unscaledTime-NewAt<4.5f;public void Nudge(){NewAt=Time.unscaledTime;}
   // V29 (review): a chapter's report replaces the route save - its notes become the route's then, so CONTINUE matches
   public void Commit(){transient=false;Save();}
-  public void BeginNight(int night){if(transient)known.Clear();else Load();NightStart(night);} // V30: a restarted night starts from what was filed
+  public void BeginNight(int night){if(transient){known.Clear();known.AddRange(chapterFiled);}else Load();NightStart(night);} // V30: a restarted night starts from what was filed
   public void ResetRoute(){transient=false;known.Clear();NewAt=-99;System.Array.Clear(identified,0,6);Save();}
   // each night starts knowing what the earlier nights' recaps said (a continued route, or a chapter picked from the title)
   public void NightStart(int night){System.Array.Clear(identified,0,6);Unlock("route",true);Unlock("sofia",true);
@@ -58,7 +59,7 @@ namespace ServiceGameV2 {
   // ---- June's music box: a faint, tinny waltz where she is, that fades out
   AudioSource box;Coroutine fading;
   public void MusicBox(Vector3 at,float seconds,float volume,string pool="musicbox"){var clip=d.Audio?d.Audio.Pool(pool):null;if(!clip)return;MusicBoxes++;
-   if(!box){box=new GameObject("V29 music box").AddComponent<AudioSource>();box.transform.SetParent(transform,false);box.playOnAwake=false;box.spatialBlend=1;box.rolloffMode=AudioRolloffMode.Logarithmic;box.minDistance=1.5f;box.maxDistance=26f;box.dopplerLevel=0;}
+   if(!box){box=new GameObject("V29 music box").AddComponent<AudioSource>();box.transform.SetParent(transform,false);box.playOnAwake=false;box.spatialBlend=1;box.rolloffMode=AudioRolloffMode.Custom;box.minDistance=1.5f;box.maxDistance=26f;box.SetCustomCurve(AudioSourceCurveType.CustomRolloff,new AnimationCurve(new Keyframe(0,1),new Keyframe(.058f,1),new Keyframe(.115f,.5f),new Keyframe(.23f,.25f),new Keyframe(.46f,.12f),new Keyframe(1,0))); /* V30: silent past 26 m */box.dopplerLevel=0;}
    if(fading!=null)StopCoroutine(fading);box.transform.position=at;box.clip=clip;box.time=Random.Range(0f,Mathf.Max(0f,clip.length-seconds-1f));box.pitch=.97f;box.volume=volume;box.Play();fading=StartCoroutine(Fade(seconds,volume));}
   public bool MusicBoxPlaying=>box&&box.isPlaying;
   IEnumerator Fade(float seconds,float volume){float t=0;while(t<seconds){t+=Time.deltaTime;if(box)box.volume=volume*Mathf.Clamp01((seconds-t)/1.5f);yield return null;}if(box)box.Stop();}

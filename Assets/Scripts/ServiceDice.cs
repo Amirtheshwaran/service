@@ -8,9 +8,12 @@ namespace ServiceGameV2 {
   ServiceDirector d;Quaternion[] rest;Vector2[] ang,vel;Vector3 lastPos,lastVel;bool primed;float bump;
   public float Swing {get;private set;} // largest angle this frame (degrees), for the test
   void Start(){d=FindAnyObjectByType<ServiceDirector>();int n=Pivots!=null?Pivots.Length:0;rest=new Quaternion[n];ang=new Vector2[n];vel=new Vector2[n];for(int i=0;i<n;i++)rest[i]=Pivots[i]?Pivots[i].localRotation:Quaternion.identity;}
+  Renderer[] parts;bool hidden;public bool HiddenForGlance=>hidden; /* V30: out of the way of the mirror glance */
   void OnEnable(){primed=false;}
   void LateUpdate(){
-   if(Pivots==null||!d||!d.Scene||!d.Scene.Car)return;float dt=Time.deltaTime;if(dt<=0)return;var car=d.Scene.Car;
+   if(Pivots==null||!d||!d.Scene||!d.Scene.Car)return;
+   {bool glance=d.Player&&d.Player.InCar&&d.Player.FovPull>1f;if(glance!=hidden){hidden=glance;if(parts==null)parts=GetComponentsInChildren<Renderer>(true);foreach(var r in parts)if(r)r.enabled=!glance;}}
+   float dt=Time.deltaTime;if(dt<=0)return;var car=d.Scene.Car;
    // re-primed after the cabin was hidden or the car was moved without driving (a teleport would read as a huge jolt)
    var v=(car.position-lastPos)/dt;if(!primed||v.sqrMagnitude>60*60){lastPos=car.position;lastVel=Vector3.zero;primed=true;return;}
    var a=(v-lastVel)/dt;lastPos=car.position;lastVel=v;a=Vector3.ClampMagnitude(a,30);

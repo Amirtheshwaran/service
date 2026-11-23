@@ -4,7 +4,7 @@ namespace ServiceGameV2 {
  // five metres and burned to plain white (the playtest: "while the note is on the door, if I use the flashlight nothing
  // is visible"). Like the auto-iris on a real camcorder, the torch eases down as the surface it points at comes closer.
  public sealed class ServiceTorchExposure:MonoBehaviour {
-  float runK,roofAt;bool outdoors;public static float RunBoost=2.2f; /* V30: running out of doors */
+  float runK,roofAt,thicketAt;bool outdoors,inThicket;public bool InThicket=>inThicket; /* V30: the camera inside a bush */public static float RunBoost=2.8f; /* V30: running out of doors (2.2 left a winded flight down a drive near-black) */
   public static float Flicker=1f; /* V30: a scene's torch stutter (Bell's freeze) that the exposure pass keeps */
   public static float Stutter=1f; /* V30: the torch falters when it is right behind you (ServiceDread) */
   ServiceDirector d;Light torch;float baseIntensity,scale=1,nextScan;readonly System.Collections.Generic.List<SkinnedMeshRenderer> figures=new System.Collections.Generic.List<SkinnedMeshRenderer>();
@@ -29,6 +29,8 @@ namespace ServiceGameV2 {
     foreach(var r in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)){if(!r.enabled||!r.gameObject.activeInHierarchy||r.transform.IsChildOf(eye)||(d.Scene.Walker&&r.transform.IsChildOf(d.Scene.Walker.transform)))continue;if((r.bounds.center-eye.position).sqrMagnitude<(Near+3f)*(Near+3f))figures.Add(r);}}
    foreach(var r in figures){if(!r||!r.enabled||!r.gameObject.activeInHierarchy)continue;var b=r.bounds;var to=b.center-from;float fd=to.magnitude;if(fd>Near+.5f||fd<.01f)continue;
     if(Vector3.Angle(fwd,to)<15f||b.IntersectRay(ray)){fd=Mathf.Max(.3f,Vector3.Distance(b.ClosestPoint(from),from));if(fd<dist)dist=fd;}}
+   if(Time.time>=thicketAt){thicketAt=Time.time+.1f;inThicket=false;var cp=d.Scene.View.transform.position;foreach(var z in ServiceBrushZone.Active){if(!z||!z.name.StartsWith("TreeCreator_Bush"))continue;var dz=cp-z.Center;if(dz.y>-.5f&&dz.y<2.4f&&new Vector2(dz.x,dz.z).sqrMagnitude<z.Radius*z.Radius*.36f){inThicket=true;break;}}}
+   if(inThicket)dist=Mathf.Min(dist,.6f); /* V30: leaves at the lens */
    // the note sits on the door: aim at it within reach and it counts as the surface (its quads have no collider)
    if(Trace){var sb=new System.Text.StringBuilder();sb.Append($"from {from:F2} dir {ray.direction:F2}; hits:");foreach(var h in Physics.SphereCastAll(ray,.05f,Near+.5f,~0,QueryTriggerInteraction.Collide))sb.Append($" {h.collider.name}(L{h.collider.gameObject.layer},{h.distance:F2},{h.collider.GetType().Name})");sb.Append("; near figures:");foreach(var r in figures){if((r.bounds.center-from).sqrMagnitude<9f){var b=r.bounds;b.Expand(-.08f);sb.Append($" {r.name} {b.center:F2}/{b.size:F2} hit {b.IntersectRay(ray,out float q)} {q:F2};");}}Why=sb.ToString();}
    LastDistance=dist;float want=Mathf.Clamp((dist*dist)/(Near*Near),Floor,1f);

@@ -24,7 +24,7 @@ namespace ServiceGameV2 {
    d=FindAnyObjectByType<ServiceDirector>();seed=Random.value*100f;if(Glow)baseIntensity=Glow.intensity;
    baseScale=new Vector3[Flames.Length];baseRot=new Quaternion[Flames.Length];for(int i=0;i<Flames.Length;i++)if(Flames[i]){baseScale[i]=Flames[i].localScale;baseRot[i]=Flames[i].localRotation;}
    crackle=gameObject.AddComponent<AudioSource>();crackle.clip=Resources.Load<AudioClip>("Audio/V23/fire/Ambiance_Firecamp_Small_Loop_Mono");crackle.loop=true;crackle.playOnAwake=false;
-   crackle.spatialBlend=1;crackle.rolloffMode=AudioRolloffMode.Logarithmic;crackle.minDistance=1.2f;crackle.maxDistance=16f;crackle.dopplerLevel=0;crackle.volume=.55f;crackle.time=Random.Range(0f,5f);}
+   crackle.spatialBlend=1;crackle.rolloffMode=AudioRolloffMode.Custom;crackle.minDistance=1.2f;crackle.maxDistance=16f;crackle.SetCustomCurve(AudioSourceCurveType.CustomRolloff,new AnimationCurve(new Keyframe(0,1),new Keyframe(.075f,1),new Keyframe(.15f,.5f),new Keyframe(.3f,.25f),new Keyframe(.6f,.1f),new Keyframe(1,0))); /* V30: silent past 16 m */crackle.dopplerLevel=0;crackle.volume=.55f;crackle.time=Random.Range(0f,5f);}
   void Update(){
    bool lit=Lit,tonight=Tonight;if(Glow)Glow.enabled=lit;
    if(FireBox&&FireBox.activeSelf!=tonight)FireBox.SetActive(tonight);

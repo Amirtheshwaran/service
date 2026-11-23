@@ -223,7 +223,7 @@ namespace ServiceGameV2
         }
 
         // V21: the car is entered from outside, with a clear line to it; a door, note or table being looked at wins.
-        public bool CanEnterCar=>!(Scenes&&Scenes.FinaleRunning)&&!Player.InCar&&!InsideVilla&&Vector3.Distance(Scene.View.transform.position,Scene.Car.position+Vector3.up)<3.5f&&ServiceInteraction.Clear(Scene.View.transform.position,Scene.Car.position+Vector3.up*.9f,Scene.Car,Scene.Walker.transform)&&NoteOpen<0&&NearbyNotice()<0&&NearbyKnockDoor()<0&&NearbyDoor()<0&&NearbyLeaf()<0;
+        public bool CanEnterCar=>!(Scenes&&Scenes.FinaleRunning)&&!Player.InCar&&!InsideVilla&&Vector3.Distance(Scene.View.transform.position,Scene.Car.position+Vector3.up)<3.5f&&(Horror.Active||(Walter&&Walter.Chasing)||Vector3.Dot(Scene.View.transform.forward,(Scene.Car.position+Vector3.up*.9f-Scene.View.transform.position).normalized)>.3f)&&ServiceInteraction.Clear(Scene.View.transform.position,Scene.Car.position+Vector3.up*.9f,Scene.Car,Scene.Walker.transform)&&NoteOpen<0&&NearbyNotice()<0&&NearbyKnockDoor()<0&&NearbyDoor()<0&&NearbyLeaf()<0;
         // V22: the door of a house you let yourself into, from the step outside: shut it behind you, or open it again.
         // Only at non-friendly doors (residents close their own), never while busy, reading, in an encounter or a car.
         public bool HasUseTarget=>!Player.InCar&&(NearbyNotice()>=0||NearbyKnockDoor()>=0||NearbyDoor()>=0||NearbyLeaf()>=0||(Scenes&&Scenes.CanReadPage)||CanEnterCar||CanPetDog||CanWipeFeet);
@@ -408,7 +408,7 @@ namespace ServiceGameV2
             // and once read the note has to be looked at squarely to pick it up again.
             var eye=Scene.View.transform;
             foreach(var entry in Docket){var p=Property(entry.Property);if(entry.Result!=ServiceResult.Pending||!p.NoticePoint||!p.NoticePoint.gameObject.activeInHierarchy||string.IsNullOrEmpty(p.NoticeText)||!ServiceInteraction.Reachable(Scene.View,p.NoticePoint.position,2.7f,p.NoticePoint.parent))continue;
-             if(Life&&Life.DoorOpenDegrees(p.Index)>25)continue; // V21: the door is open; the note went with it
+             if(Life&&(Life.DoorOpenDegrees(p.Index)>25||Life.DoorMoving(p.Index)))continue; // V21: the door is open (or opening); the note went with it
              if(Vector3.Dot(eye.position-p.OpeningCentre,-p.Inward)<0f)continue; // V28b: the note is on the outside face
              float aim=Vector3.Dot(eye.forward,(p.NoticePoint.position-eye.position).normalized);
              if(noticeRead[p.Index]&&aim<.975f)continue;
@@ -639,7 +639,7 @@ namespace ServiceGameV2
         bool chapterRun,keepRun;public bool ChapterRun=>chapterRun; // V30: a chapter never writes over the saved route ("Your saved route is kept")
         public void RestartNight(){keepRun=true;BeginShift(NightIndex);}
         public void StartChapter(int night){chapterRun=keepRun=true;EndingText=null;CorrellBranch=false;if(Story)Story.BeginChapter();Array.Clear(lastResults,0,lastResults.Length);BeginShift(Mathf.Clamp(night,0,ReachedNight));}
-        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(NightIndex<2&&!chapterRun){if(Story)Story.Commit();PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
+        void SaveRoute(){Reach(Mathf.Min(2,NightIndex+1));if(chapterRun&&Story)Story.CommitChapter();if(NightIndex<2&&!chapterRun){if(Story)Story.Commit();PlayerPrefs.SetInt(SavePrefix+"night",NightIndex+1);PlayerPrefs.SetInt(SavePrefix+"correll",CorrellBranch?1:0);for(int i=0;i<6;i++)PlayerPrefs.SetInt(SavePrefix+"result"+i,(int)lastResults[i]);}PlayerPrefs.Save();} // V27: the last night stays saved too
         public void ContinueRoute(){EndingText=null;if(Story)Story.ContinueRoute();CorrellBranch=PlayerPrefs.GetInt(SavePrefix+"correll",0)==1;for(int i=0;i<6;i++)lastResults[i]=(ServiceResult)PlayerPrefs.GetInt(SavePrefix+"result"+i,0);BeginShift(Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix+"night",0),0,2));}
         public void NewRoute(){EndingText=null;CorrellBranch=false;if(Story)Story.ResetRoute();PlayerPrefs.DeleteKey(SavePrefix+"correll");PlayerPrefs.DeleteKey(SavePrefix+"night");Array.Clear(lastResults,0,lastResults.Length);PlayerPrefs.Save();BeginShift(0);}
         public void SaveOptions(){if(IsSmoke||IsChaos)return;PlayerPrefs.SetFloat("SERVICE.volume",Audio.Volume);PlayerPrefs.SetFloat("SERVICE.music",Audio.MusicVolume);PlayerPrefs.SetFloat("SERVICE.sensitivity",Player.Sensitivity);PlayerPrefs.SetFloat("SERVICE.motion",Player.CameraMotion);PlayerPrefs.SetFloat("SERVICE.blur",Player.MotionBlurAmount);if(Storm)Storm.Save();PlayerPrefs.Save();}

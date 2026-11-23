@@ -48,7 +48,7 @@ namespace ServiceGameV2 {
   IEnumerator Intro(){Intros++;Blocking=true;black.color=Color.black;cardWords.alpha=1;upper.text=lower.text="";yield return Wait(.6f);
    foreach(var line in ServiceScript.IntroLines){upper.text="";yield return Type(upper,line,.032f);float t=0;while(t<Mathf.Clamp(line.Length*.045f,1.6f,3.6f)){t+=Dt;if(Skip())break;yield return null;}}
    upper.text="";card=null;Card(d.LongDate,d.ShiftTime,1.5f,true,null);}
-  bool Skip(){if(d&&(d.Phase!=ServicePhase.Playing||Time.frameCount<=d.ResumedFrame+1))return false;var k=UnityEngine.InputSystem.Keyboard.current;var m=UnityEngine.InputSystem.Mouse.current;return k!=null&&(k.eKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)||m!=null&&m.leftButton.wasPressedThisFrame;}
+  bool Skip(){if(d&&(d.Phase!=ServicePhase.Playing&&d.Phase!=ServicePhase.Report||Time.frameCount<=d.ResumedFrame+1))return false;var k=UnityEngine.InputSystem.Keyboard.current;var m=UnityEngine.InputSystem.Mouse.current;return k!=null&&(k.eKey.wasPressedThisFrame||k.spaceKey.wasPressedThisFrame)||m!=null&&m.leftButton.wasPressedThisFrame;}
   public void NightEnd(){var t=Clock;var floor=StartOf(d.NightIndex).AddMinutes(new[]{124,131,96}[Mathf.Clamp(d.NightIndex,0,2)]);if(t<floor)t=floor;Card("Hollis County depot",Time12(t),1.3f,false,null,d.Story&&(!d.IsSmoke||d.IsTour||RecapInTests)?d.Story.Recap(d.NightIndex):null);}
   // V29: after the depot card, what he knows now - typed on the black before the return of service comes up
   public static bool RecapInTests;public int Recaps {get;private set;} public string LastRecap {get;private set;}="";

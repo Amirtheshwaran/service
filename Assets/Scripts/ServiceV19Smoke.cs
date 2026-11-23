@@ -440,6 +440,24 @@ namespace ServiceGameV2 {
   IEnumerator HoldLook(Vector3 pt,float s){float u=Time.time+s;while(Time.time<u){d.Player.FocusOn(pt,1f);yield return null;}}
   // V30: the road pass (roof taps, brownout, radio drift, the brake-light figure, the creature that watches you go)
   IEnumerator V30Road(){
+   // -- V30 round 30: inside a thicket the torch closes down (leaves at the lens blew out to a white disc); out of it, it opens again
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;ServiceBrushZone bush=null;foreach(var z in ServiceBrushZone.Active)if(z&&z.name.StartsWith("TreeCreator_Bush")){bush=z;break;}
+    if(bush){var torch=d.Scene.Flashlight;if(torch&&!torch.enabled)d.ToggleTorch();d.Player.SmokePlaceWalker(bush.Center+Vector3.up*.1f);yield return new WaitForSeconds(1.2f);var te=d.TorchExposure;bool inside=te.InThicket;float sIn=te.Scale;
+     d.Player.SmokePlaceWalker(d.Scene.Depot.position+Vector3.up*.1f);yield return new WaitForSeconds(1.2f);bool outside=!te.InThicket;
+     Require(inside&&sIn<.2f&&outside,"Inside a thicket the torch closes down as for a near surface, and opens again outside (inside "+inside+", exposure "+sIn.ToString("F2")+", out "+outside+")");}
+    else Require(false,"A thicket bush with a brush zone exists for the torch test");}
+   // -- V30 round 30: "Enter vehicle" only facing the car (outside a chase)
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;var car=d.Scene.Car;if(d.Player.InCar){d.Player.StopEngine();d.Player.TryExitCar();yield return new WaitForSeconds(.5f);}
+    var spot=car.position+car.right*2.6f;d.Player.SmokePlaceWalker(spot);yield return new WaitForSeconds(.3f);d.Player.SmokeFace(spot+car.right*10f);yield return new WaitForSeconds(.4f);bool away=d.CanEnterCar;
+    d.Player.SmokeFace(car.position+Vector3.up*.9f);yield return new WaitForSeconds(.4f);bool facing=d.CanEnterCar;
+    Require(!away&&facing,"Outside a chase, Enter vehicle needs the car in front of you (facing away "+away+", facing it "+facing+")");}
+   // -- V30 round 27: a chapter run keeps the notes it has filed into its next night; a night restarted drops what was not filed
+   {var s9=d.Story;s9.BeginChapter();s9.BeginNight(1);bool fresh=!s9.Knows("stairs");s9.Unlock("stairs",true);s9.CommitChapter();s9.BeginNight(2);bool kept=s9.Knows("stairs");
+    s9.Unlock("photo",true);s9.Unlock("door",true);s9.BeginNight(2);bool dropped=!s9.Knows("door")||ServiceStory29.Text("door")==null;s9.Reload();
+    Require(fresh&&kept&&dropped,"A chapter run carries the notes it filed into its next night (kept "+kept+") and a restarted night drops what was not filed ("+dropped+")");}
+   // -- V30 round 27: the ignition crank stops when the route goes back to the title
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;d.Audio.Ignition(true);yield return null;bool on=d.Audio.IgnitionPlaying;d.Title();yield return null;yield return null;bool off=!d.Audio.IgnitionPlaying;
+    Require(on&&off,"The ignition crank stops at the title (playing "+on+", stopped "+off+")");d.BeginShift(0);d.PaperOpen=false;yield return null;}
    {int loud=0;foreach(var tm in FindObjectsByType<TextMesh>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(tm.font&&!tm.font.dynamic&&(tm.fontSize!=0||tm.fontStyle!=FontStyle.Normal))loud++;
     Require(ServiceInstrumentText.Quieted>0&&loud==0,"World lettering in a baked font carries no ignored size override (it filled the log with warnings): "+ServiceInstrumentText.Quieted+" cleared, "+loud+" left");}
    {var mn=FindAnyObjectByType<ServiceMenus>();Require(mn&&mn.Warmups==1,"The menu pages are built once, unseen, at start (the first showing of the title froze a frame for 0.4-1.4 s)");}
