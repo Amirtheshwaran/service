@@ -17,7 +17,7 @@ namespace ServiceGameV2 {
   public bool FigureShown=>figure&&figure.activeSelf;public Vector3 FigureAt=>figure?figure.transform.position:Vector3.zero;public float Closed=>closed;
   public static bool Force; // tests: a spot fires as soon as it can be seen
   public void Initialize(ServiceDirector director){d=director;
-   var t=d.Scene.transform.Find("V25 apparition");figure=t?t.gameObject:null;if(figure){figure.SetActive(false);figureAnim=figure.GetComponentInChildren<Animator>(true);}
+   var t=d.Scene.transform.Find("V25 apparition");figure=t?t.gameObject:null;if(figure){figure.SetActive(false);figureAnim=figure.GetComponentInChildren<Animator>(true);leg=figure.GetComponentInChildren<Animation>(true);if(leg){leg.cullingType=AnimationCullingType.AlwaysAnimate;leg.wrapMode=WrapMode.Loop;}}
    var go=new GameObject("V25 eyelids");go.transform.SetParent(transform,false);canvas=go.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=480;
    var scaler=go.AddComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
    top=Lid("Upper lid",go.transform,true);bottom=Lid("Lower lid",go.transform,false);Apply();}
@@ -30,16 +30,19 @@ namespace ServiceGameV2 {
   void Apply(){float h=Mathf.SmoothStep(0,1,closed)*372f;if(top)top.sizeDelta=new Vector2(0,h);if(bottom)bottom.sizeDelta=new Vector2(0,h);if(canvas)canvas.enabled=closed>.001f&&d&&d.Phase==ServicePhase.Playing;}
   void LateUpdate(){if(canvas&&d)canvas.enabled=closed>.001f&&d.Phase==ServicePhase.Playing; // never over the pause menu or a card
    // V27: her head hangs to one side
-   if(figure&&figure.activeInHierarchy&&!(d.Scare&&d.Scare.Playing)){if(!tiltHead)tiltHead=ServiceJumpscare.HeadOf(figure.transform);if(tiltHead)tiltHead.rotation=Quaternion.AngleAxis(26f,figure.transform.forward)*tiltHead.rotation;}}
-  Transform tiltHead;
+   if(figure&&figure.activeInHierarchy&&!(d.Scare&&d.Scare.Playing)){if(!tiltHead)tiltHead=ServiceJumpscare.HeadOf(figure.transform);/* V30 (r34, glitchy models): the tilt goes on the pose, never on itself - where the idle had not resampled the bone it piled up 26 deg a frame and spun her head */ if(tiltHead){if(tiltHead.localRotation==tiltSet)tiltHead.localRotation=tiltBase;tiltBase=tiltHead.localRotation;tiltHead.rotation=Quaternion.AngleAxis(26f,figure.transform.forward)*tiltHead.rotation;tiltSet=tiltHead.localRotation;}}}
+  Transform tiltHead;Quaternion tiltBase,tiltSet;Animation leg;public Animation Legacy=>leg;public Transform FigureHead=>tiltHead; /* tests */
   // V27: close the lids, put her somewhere (or nowhere), open them
   public IEnumerator BlinkTo(Vector3 at,bool show,float closedFor=.1f){Blinks++;yield return Lids(1,.08f);
-   if(show){var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);if(figureAnim){figureAnim.Play(0,0,Random.Range(.2f,.6f));figureAnim.Update(0);figureAnim.speed=.06f;}}
+   if(show){var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);Pose(Random.Range(.2f,.6f),.06f);}
    else figure.SetActive(false);
    yield return new WaitForSeconds(closedFor);yield return Lids(0,.16f);if(show&&d.Dread)d.Dread.Pulse(.5f);}
   public static bool QuietInTests; // the base regression walk to each table keeps her away; her own tests do not set it
   public bool HasFigure=>figure;
   public void ResetForShift(){StopAllCoroutines();running=Focusing=false;closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;route9Done=route9SpotSet=false;if(figure)figure.SetActive(false);}
+  void Pose(float at,float speed){if(figureAnim&&figureAnim.runtimeAnimatorController){figureAnim.Play(0,0,at);figureAnim.Update(0);figureAnim.speed=speed;}
+   /* V30 (r34, glitchy models): the Sophia FBX is a Legacy rig, so her controller state has no motion and the Animator calls above do nothing. The legacy idle is what poses her: loop it, never cull it, hold the pose and sample it at once, so a stale or bind (T) pose is never drawn */
+   if(leg&&leg.clip){var st=leg[leg.clip.name];if(st!=null){leg.cullingType=AnimationCullingType.AlwaysAnimate;st.wrapMode=WrapMode.Loop;leg.Play(leg.clip.name);st.normalizedTime=at;st.speed=speed;leg.Sample();}}}
   IEnumerator Lids(float to,float seconds){float from=closed;float t=0;while(t<seconds){t+=Time.deltaTime;closed=Mathf.Lerp(from,to,t/seconds);Apply();yield return null;}closed=to;Apply();}
   public IEnumerator Blink(float hold=.08f){Blinks++;yield return Lids(1,.09f);yield return new WaitForSeconds(hold);yield return Lids(0,.16f);}
   bool Calm=>d.Phase==ServicePhase.Playing&&!d.Busy&&!d.PaperOpen&&d.NoteOpen<0&&!(d.Dialogue&&d.Dialogue.Active)&&!d.Horror.Active&&!d.Horror.Caught&&!(d.Timecard&&d.Timecard.Blocking);
@@ -94,8 +97,9 @@ namespace ServiceGameV2 {
   IEnumerator Route9June(Vector3 at){running=true;Shows++;LastSpot=3;Route9Shows++;d.Hold(true); // V29 (review): held from the first moment, so the papers cannot go down under her
    if(d.Story)d.Story.MusicBox(at+Vector3.up*1f,11f,.32f,"lullaby");yield return new WaitForSeconds(.9f);
    if(d.ResultAt(2)!=ServiceResult.Pending||(d.Scenes&&d.Scenes.FinaleRunning)){if(d.Story)d.Story.StopMusicBox();if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;yield break;}
+   Blinks++;yield return Lids(1,.08f); /* V30 (r34, glitchy models): June no longer pops in with your eyes open - the swap is behind a blink, as at every other sighting */
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
-   if(figureAnim){figureAnim.Play(0,0,.3f);figureAnim.Update(0);figureAnim.speed=.05f;}
+   Pose(.3f,.05f);yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);
    d.Hold(true);var head=at+Vector3.up*1.45f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
    {float w=0;while(w<1.5f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}} // V29 (review): a moment for the line already up
    if(d.Dread)d.Dread.Pulse(.5f);d.Say(ServiceScript.Route9June);if(d.Story)d.Story.Unlock("face");
@@ -107,7 +111,7 @@ namespace ServiceGameV2 {
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
    if(d.Story){d.Story.MusicBox(at+Vector3.up*1.1f,which==2?5f:7f,which==2?.24f:.2f);if(which!=2)d.Story.Unlock("taps");} // V29: June's music box, where she stands
    // held in her idle, barely breathing - a person standing where no one should be
-   if(figureAnim){figureAnim.Play(0,0,Random.Range(.2f,.6f));figureAnim.Update(0);figureAnim.speed=.06f;}
+   Pose(Random.Range(.2f,.6f),.06f);
    yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);if(d.Dread)d.Dread.Pulse(.45f);if(which==0)d.Narrate(ServiceScript.ApparitionWhisper);
    if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;} // V29: from the car your eyes go to her (the road vision)
    float t=0;while(t<hold){t+=Time.deltaTime;if(which==2)d.Player.FocusOn(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f));var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;

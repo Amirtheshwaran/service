@@ -205,7 +205,7 @@ namespace ServiceGameV2
             if(s.Walker.isGrounded){groundedUntil=Time.time+.1f;if(gravity<0){if(lastVertical< -4)landing=Mathf.Min(.1f,-lastVertical*.008f);gravity=-2;}}
             if(free&&(d.IsSmoke?SmokeJump:Pressed(Key.Space))){if(Stamina>=.1f)jumpUntil=Time.time+.12f;SmokeJump=false;}
             if(jumpUntil>Time.time&&groundedUntil>Time.time&&!Crouched){gravity=3.3f; /* V27: about half a metre - it was 1.7 m, enough to vault a porch rail */jumpUntil=groundedUntil=0;if(!SmokeEndlessStamina)Stamina=Mathf.Max(0,Stamina-.08f);}
-            else gravity=Mathf.Max(-25,gravity-20*Time.deltaTime);
+            else gravity=Mathf.Max(-18,gravity-(gravity>0?20f:13f)*Time.deltaTime); /* V30 (playtest): a softer fall after the peak */
             Vector3 prior=s.Walker.transform.position;lastVertical=gravity;var flags=s.Walker.Move((move+Vector3.up*gravity)*Time.deltaTime);if((flags&CollisionFlags.Above)!=0&&gravity>0)gravity=0;
             var delta=s.Walker.transform.position-prior;delta.y=0;HorizontalSpeed=delta.magnitude/Mathf.Max(Time.deltaTime,.001f);
             motionBlend=Mathf.MoveTowards(motionBlend,input.magnitude*(s.Walker.isGrounded?1:0),Time.deltaTime*6);gait+=Time.deltaTime*(Sprinting?12:Running?10:Crouched?6:8);

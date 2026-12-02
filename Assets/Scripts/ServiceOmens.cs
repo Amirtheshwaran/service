@@ -135,18 +135,20 @@ namespace ServiceGameV2 {
     // heading back toward the depot, in the woods between the houses
     var start=d.Scene.Route[0].position;float fromDepot=Vector3.Distance(car.position,start);if(fromDepot<110||fromDepot>300)return;
     if(Vector3.Dot(car.forward,(start-car.position).normalized)<.4f)return;
-    var ahead=car.position+car.forward*26;var right=Vector3.Cross(Vector3.up,car.forward).normalized;var at=ahead+right*2.2f; // at the lane edge, in the middle of the low beams, clear of the passenger mirror
-    if(Physics.Raycast(at+Vector3.up*20,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore))at.y=hit.point.y;
+    var ahead=car.position+car.forward*24;var right=Vector3.Cross(Vector3.up,car.forward).normalized;var at=ahead-right*7f;crossTo=ahead+right*8f; /* V30 (playtest): it runs across the road ahead, fast, instead of standing in it */ // at the lane edge, in the middle of the low beams, clear of the passenger mirror
+    if(Physics.Raycast(at+Vector3.up*20,Vector3.down,out var hit,40,~0,QueryTriggerInteraction.Ignore))at.y=hit.point.y;if(Physics.Raycast(crossTo+Vector3.up*20,Vector3.down,out var hit2,40,~0,QueryTriggerInteraction.Ignore))crossTo.y=hit2.point.y;
     var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=false;
     if(d.Scene.EntityVariants!=null)for(int i=0;i<d.Scene.EntityVariants.Length;i++)d.Scene.EntityVariants[i].SetActive(i==0);
-    var face=car.position-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;glimpseUntil=Time.time+2.0f;Fired++;KeyOn(at);StartCoroutine(GlimpseFlash());
-    foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",false);a.speed=.6f;}
+    var face=crossTo-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face));ent.SetActive(true);glimpseAt=at;crossFrom=at;crossStart=Time.time;glimpseUntil=Time.time+CrossTime;Fired++;KeyOn(ahead);StartCoroutine(GlimpseFlash());
+    foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",true);a.speed=1.7f;var run=a.HasState(0,Animator.StringToHash("Run"))?"Run":a.HasState(0,Animator.StringToHash("Pursuing"))?"Pursuing":null;if(run!=null)a.CrossFadeInFixedTime(run,.05f,0);}
     return;}
    // gone before you're level with it
+   {float k=Mathf.Clamp01((Time.time-crossStart)/CrossTime);var pos=Vector3.Lerp(crossFrom,crossTo,k);ent.transform.position=pos;glimpseAt=pos;}
    if(Time.time>glimpseUntil||Vector3.Distance(car.position,glimpseAt)<13)EndGlimpse();
   }
   public int GlimpseFlashes {get;private set;}
   System.Collections.IEnumerator GlimpseFlash(){yield return new WaitForSeconds(.35f);if(glimpseUntil>0&&d.Storm&&d.Storm.FlashesEnabled&&!(d.Audio&&d.Audio.Hush)&&d.Player.InCar){GlimpseFlashes++;d.Storm.TriggerLightning();}}
+  Vector3 crossFrom,crossTo;float crossStart;public static float CrossTime=1.5f; /* V30 */
   Light glimpseLight;public static float GlimpseKey=22f; /* the treeline creature is pale: a touch is enough (100 made it glow) */
   public void KeyOn(Vector3 at){var car=d.Scene.Car;if(!glimpseLight){var go=new GameObject("V30 glimpse key light");go.transform.SetParent(transform,false);glimpseLight=go.AddComponent<Light>();glimpseLight.type=LightType.Spot;glimpseLight.color=new Color(1f,.91f,.73f);glimpseLight.range=9f;glimpseLight.spotAngle=36f;glimpseLight.innerSpotAngle=22f;glimpseLight.shadows=LightShadows.None;}
    var toCar=car.position-at;toCar.y=0;var from=at+toCar.normalized*5.5f+Vector3.up*.8f;glimpseLight.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at+Vector3.up*1.3f-from));glimpseLight.intensity=GlimpseKey;glimpseLight.enabled=true;}

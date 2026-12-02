@@ -86,12 +86,13 @@ namespace ServiceGameV2 {
    titleCyan=Words(title.Root,new Rect(96,128,800,130),"SERVICE",132,new Color(.2f,.85f,.95f,.30f));
    titleMain=Words(title.Root,new Rect(96,128,800,130),"SERVICE",132,white);
    Words(title.Root,new Rect(102,262,800,36),"HOLLIS COUNTY  ·  CIVIL PROCESS  ·  NIGHT ROUTE",26,dim);
-   var cont=AddItem(title,98,350,"CONTINUE",42,()=>Begin(()=>d.ContinueRoute()),"Pick up the route at the night you last filed.");
+   var cont=AddItem(title,98,330,"CONTINUE",42,()=>Begin(()=>d.ContinueRoute()),"Pick up the route at the night you last filed.");
    continueSub=Words(cont.Root,new Rect(300,0,420,52),"",26,faint);{var o=continueSub.gameObject.AddComponent<Outline>();o.effectColor=new Color(0,0,0,.8f);o.effectDistance=new Vector2(1.5f,-1.5f);} // V29b: readable over the lit house
-   AddItem(title,98,406,"NEW ROUTE",42,()=>{if(d.HasSavedRoute)Ask("START A NEW ROUTE?\nYOUR SAVED NIGHT WILL BE REPLACED.",()=>Begin(()=>d.NewRoute()));else Begin(()=>d.NewRoute());},"Begin at the depot on the first night.");
-   AddItem(title,98,462,"CHAPTERS",42,()=>{Sound(confirm);overlay=View.Chapters;chapters.Selected=0;Skip();},"Play any night you have reached.");
-   AddItem(title,98,518,"OPTIONS",42,()=>OpenOptions(),"Picture, sound and controls.");
-   AddItem(title,98,574,"QUIT",42,()=>Ask("QUIT TO DESKTOP?",()=>{if(d.IsChaos){QuitRequests++;return;}Application.Quit();}),"");
+   AddItem(title,98,380,"NEW ROUTE",42,()=>{if(d.HasSavedRoute)Ask("START A NEW ROUTE?\nYOUR SAVED NIGHT WILL BE REPLACED.",()=>Begin(()=>d.NewRoute()));else Begin(()=>d.NewRoute());},"Begin at the depot on the first night.");
+   AddItem(title,98,430,"CHAPTERS",42,()=>{Sound(confirm);overlay=View.Chapters;chapters.Selected=0;Skip();},"Play any night you have reached.");
+   AddItem(title,98,480,"ACHIEVEMENTS",42,()=>{Sound(confirm);ServiceAchievements.OpenList();},"What you have done on the route, and what is left.");
+   AddItem(title,98,530,"OPTIONS",42,()=>OpenOptions(),"Picture, sound and controls.");
+   AddItem(title,98,580,"QUIT",42,()=>Ask("QUIT TO DESKTOP?",()=>{if(d.IsChaos){QuitRequests++;return;}Application.Quit();}),"");
    Words(title.Root,new Rect(100,652,700,30),"W S  SELECT      ENTER  CONFIRM",22,faint);
    dateOsd=Words(title.Root,new Rect(820,606,400,40),"",34,white,TextAnchor.MiddleRight);
    timeOsd=Words(title.Root,new Rect(820,644,400,40),"",34,white,TextAnchor.MiddleRight);
@@ -198,6 +199,7 @@ namespace ServiceGameV2 {
   void Update(){
    if(!d||!canvas)return;float dt=Dt;clock+=dt;
    if(!warmed&&Time.frameCount>2&&Time.realtimeSinceStartup>=SettleUntil){warmed=true;Warm();}
+   if(ServiceAchievements.ListOpen)return; /* V30: the achievements list has the keys */
    bool intro=d.Phase==ServicePhase.Title&&d.Presentation&&d.Presentation.IntroVisible;
    var nb=d.Phase==ServicePhase.Title&&!intro?View.Title:d.Phase==ServicePhase.Paused?View.Pause:View.None;
    if(nb!=baseView){baseView=nb;overlay=View.None;if(nb!=View.None&&shown!=View.None)Skip();}

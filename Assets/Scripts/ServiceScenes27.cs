@@ -40,6 +40,7 @@ namespace ServiceGameV2 {
   // ---- V28 story: papers you can read (ServiceV28Readables places them; each shows on its own night)
   sealed class Readable{public string key,prompt,text,thought,note,glance;public int night;public bool typed;public Transform t;public bool read,glanced;}
   readonly System.Collections.Generic.List<Readable> readables=new System.Collections.Generic.List<Readable>();Readable reading;bool pageHolds=true;
+  public bool TrueEnding {get;private set;} public static int TruthAt=4; /* V30: the explored ending */
   public int ReadablesRead {get;private set;} public string LastReadable {get;private set;}="";
   static Readable Def(string key){switch(key){
    case "harrow-photo":return new Readable{key=key,night=0,typed=false,prompt="E   Look behind the photograph",text=ServiceScript.ReadHarrowPhoto,thought=ServiceScript.ThoughtHarrowPhoto,note="photo",glance=ServiceScript.GlanceHarrowPhoto};
@@ -225,8 +226,10 @@ namespace ServiceGameV2 {
    d.Scare.Play(e.transform,ServiceJumpscare.HeadOf(e.transform),"scream",.6f,1.4f,1.4f,.46f,.17f); /* its attack pose throws the head back: lower, so the face is in the middle */d.Scare.HoldBlack();d.Audio.HorrorAt("roar",cam.position,1f,.55f);
    float t=0;while(t<4f&&!d.Scare.Black){t+=Time.deltaTime;yield return null;}
    e.SetActive(false);if(agent)agent.enabled=true;yield return new WaitForSeconds(1.2f);
-   d.FinishWith(ServiceScript.EndingMain.Replace("{TIME}",now).Replace("{DATE}",date));yield return new WaitForSeconds(.5f);d.Scare.ReleaseBlack();d.Audio.Hush=false;d.Hold(false);FinaleRunning=false;}
+   TrueEnding=d.Story&&d.Story.Explored>=TruthAt;d.FinishWith(ServiceScript.EndingMain.Replace("{TIME}",now).Replace("{DATE}",date)+(TrueEnding?ServiceScript.EndingTruth:ServiceScript.EndingRouteTag));yield return new WaitForSeconds(.5f);d.Scare.ReleaseBlack();d.Audio.Hush=false;d.Hold(false);FinaleRunning=false;}
   Vector3 AheadOnFloor(float dist){var cam=d.Scene.View.transform;var f=cam.forward;f.y=0;if(f.sqrMagnitude<.01f)f=Vector3.forward;f.Normalize();var want=cam.position+f*dist;
-   if(UnityEngine.AI.NavMesh.SamplePosition(want-Vector3.up*1.6f,out var h,1.5f,UnityEngine.AI.NavMesh.AllAreas))return h.position;return new Vector3(want.x,d.Scene.Walker.transform.position.y-.9f,want.z);}
+   /* V30 (r34, glitchy models): walk the navmesh out from your feet, so she stands in your room short of any wall or table - the nearest-navmesh guess below could put her through a wall or into the furniture, and its fallback sank her 0.9 m into the floor (the walker pivot is at its feet) */
+   var feet=d.Scene.Walker.transform.position;if(UnityEngine.AI.NavMesh.SamplePosition(feet,out var me,1f,UnityEngine.AI.NavMesh.AllAreas)){var to=me.position+f*dist;if(UnityEngine.AI.NavMesh.Raycast(me.position,to,out var hit,UnityEngine.AI.NavMesh.AllAreas))to=hit.position-f*Mathf.Min(.3f,hit.distance*.3f);if((to-me.position).sqrMagnitude>.64f&&UnityEngine.AI.NavMesh.SamplePosition(to,out var h2,.4f,UnityEngine.AI.NavMesh.AllAreas))return h2.position;}
+   if(UnityEngine.AI.NavMesh.SamplePosition(want-Vector3.up*1.6f,out var h,1.5f,UnityEngine.AI.NavMesh.AllAreas))return h.position;return new Vector3(want.x,feet.y,want.z);}
  }
 }

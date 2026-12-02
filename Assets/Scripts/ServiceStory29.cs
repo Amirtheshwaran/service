@@ -25,6 +25,8 @@ namespace ServiceGameV2 {
   // ---- the notes: "key|text" entries in the script, shown in the order he learned them
   public static string Text(string key){foreach(var e in ServiceScript.Notes29){int i=e.IndexOf('|');if(i>0&&e.Substring(0,i)==key)return e.Substring(i+1);}return null;}
   public bool Knows(string key)=>known.Contains(key);
+  static readonly string[] Recapped={"route","sofia","photo","taps","june","cellar","devil","gate","people","home"}; /* given by the depot recaps and night starts */
+  public int Explored=>known.Count(k=>System.Array.IndexOf(Recapped,k)<0); /* V30: notes found on the route itself (door, floor, five, stairs, sister, face) */
   public IEnumerable<string> Lines=>known.Select(Text).Where(t=>!string.IsNullOrEmpty(t));
   public bool Unlock(string key,bool quiet=false){if(string.IsNullOrEmpty(key)||known.Contains(key)||Text(key)==null)return false;known.Add(key);Unlocks++;LastUnlocked=key;if(!quiet)NewAt=Time.unscaledTime;return true;} // V30: saved when a report is filed (Commit)
   public bool Toast=>Time.unscaledTime-NewAt<4.5f;public void Nudge(){NewAt=Time.unscaledTime;}

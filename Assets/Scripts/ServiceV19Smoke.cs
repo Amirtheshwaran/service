@@ -440,6 +440,16 @@ namespace ServiceGameV2 {
   IEnumerator HoldLook(Vector3 pt,float s){float u=Time.time+s;while(Time.time<u){d.Player.FocusOn(pt,1f);yield return null;}}
   // V30: the road pass (roof taps, brownout, radio drift, the brake-light figure, the creature that watches you go)
   IEnumerator V30Road(){
+   // -- V30 round 34 (glitchy models - Sofia/June, night three): the girl is posed by her legacy idle, never culled, held still; off-screen her head tilt cannot pile up
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;var gb=d.Blink;var gcv=d.Scene.View.transform;var gat=gcv.position-gcv.forward*3f;gat.y=d.Scene.Walker.transform.position.y;
+    yield return gb.BlinkTo(gat,true);yield return null;yield return null;var ghd=gb.FigureHead;var gla=gb.Legacy;Quaternion gq0=ghd?ghd.rotation:Quaternion.identity;yield return null;yield return null;yield return null;float gturn=ghd?Quaternion.Angle(gq0,ghd.rotation):999f;
+    bool gstill=gla&&gla.isPlaying&&gla.cullingType==AnimationCullingType.AlwaysAnimate;yield return gb.BlinkTo(Vector3.zero,false);
+    Require(ghd&&gstill&&gturn<3f,"The girl (Sofia/June) holds still off-screen: her legacy idle plays, never culled, and her head does not spin ("+gturn.ToString("F1")+" deg over 3 frames, playing "+gstill+")");}
+   // -- V30 round 33: achievements - earned from what the game counts, kept under the test keys, a card shows, the title lists them
+   {d.BeginShift(0);d.PaperOpen=false;yield return null;ServiceAchievements.Forget("watcher");d.Say(ServiceScript.LookAwaySurvived);float tw=Time.unscaledTime+2f;while(Time.unscaledTime<tw&&!ServiceAchievements.Has("watcher"))yield return null;
+    bool got=ServiceAchievements.Has("watcher");bool card=ServiceAchievements.ToastShowing;bool kept=PlayerPrefs.GetInt("SERVICE.test.ach.watcher",0)==1;
+    ServiceAchievements.OpenList();yield return null;yield return null;bool open=ServiceAchievements.ListOpen;ServiceAchievements.CloseList();yield return null;yield return null;yield return null;
+    Require(ServiceAchievements.All.Length>=16&&got&&card&&kept&&open,"Achievements: earned when it happens ("+got+"), a card slides in ("+card+"), kept under the test keys ("+kept+"), the list opens ("+open+")");}
    // -- V30 round 30: inside a thicket the torch closes down (leaves at the lens blew out to a white disc); out of it, it opens again
    {d.BeginShift(0);d.PaperOpen=false;yield return null;ServiceBrushZone bush=null;foreach(var z in ServiceBrushZone.Active)if(z&&z.name.StartsWith("TreeCreator_Bush")){bush=z;break;}
     if(bush){var torch=d.Scene.Flashlight;if(torch&&!torch.enabled)d.ToggleTorch();d.Player.SmokePlaceWalker(bush.Center+Vector3.up*.1f);yield return new WaitForSeconds(1.2f);var te=d.TorchExposure;bool inside=te.InThicket;float sIn=te.Scale;
@@ -536,7 +546,7 @@ namespace ServiceGameV2 {
     var tv=d.Scene.View.WorldToViewportPoint(ent.transform.position+Vector3.up*1.2f);float ahead=Vector3.Distance(FlatV(ent.transform.position),FlatV(d.Scene.Car.position));yield return new WaitForSeconds(.6f);
     bool flashed=om.GlimpseFlashes==f0+1&&d.Storm.LightningCount>l0;pl.SmokeThrottle=0;pl.SmokeBrake=true;yield return new WaitForSeconds(2.4f);pl.SmokeBrake=false;bool gone=!ent.activeSelf;var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();
     pl.StopEngine();d.Storm.FlashesEnabled=fl;
-    Require(shown&&flashed&&gone&&(!ag||ag.enabled)&&tv.z>0&&tv.x>.5f&&tv.x<.95f&&ahead>18f&&ahead<28f,"Night one, the drive home: a figure at the treeline - lightning shows it standing there - and it is gone before you are level with it (shown "+shown+", "+ahead.ToString("F0")+" m ahead at "+tv.x.ToString("F2")+" of the view, lightning "+flashed+", gone "+gone+")");
+    Require(shown&&flashed&&gone&&(!ag||ag.enabled)&&tv.z>0&&tv.x>.03f&&tv.x<.97f&&ahead>18f&&ahead<28f,"Night one, the drive home: a figure at the treeline - lightning shows it standing there - and it is gone before you are level with it (shown "+shown+", "+ahead.ToString("F0")+" m ahead at "+tv.x.ToString("F2")+" of the view, lightning "+flashed+", gone "+gone+")");
     d.BeginShift(0);d.PaperOpen=false;}
    // -- V30: running, the torch beam drops to the ground ahead (a level beam lit nothing on an open drive); standing, it is level again
    {d.BeginShift(1);d.PaperOpen=false;yield return null;var p=d.Property(5);var A=p.ApproachRoute;Require(A!=null&&A.Length>6,"Morrow's drive has a walked line");int k=A.Length/2;

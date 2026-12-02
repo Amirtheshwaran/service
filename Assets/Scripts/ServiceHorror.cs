@@ -33,6 +33,7 @@ namespace ServiceGameV2 {
   public float LookAwaySeconds {get;private set;}
   // V25: your nerve while it stands behind you - fear climbs, every E press steadies you; full, you turn round
   public const float FearStart=.25f,FearRate=.2f,FearPerPress=.085f;
+  float stuckFor;public int GaveUp {get;private set;} /* V30 */
   public float Fear {get;private set;} public int NervePresses {get;private set;} public int NerveBreaks {get;private set;}
   public bool NerveActive=>Active&&!Caught&&p&&p.Encounter==EncounterKind.LookAway&&Elapsed>=1.8f;
   public void SteadyNerve(){if(!NerveActive)return;NervePresses++;Fear=Mathf.Max(0,Fear-FearPerPress);}
@@ -160,6 +161,8 @@ namespace ServiceGameV2 {
    if(d.Player.InCar&&ignitionEscape)targetSpeed=4.1f;Agent.acceleration=fromShutRoom?40:14;Agent.angularSpeed=fromShutRoom?900:380; /* V29: the shut-room thing takes her upstairs hall and stairs at speed (it lost seconds on every corner) */Agent.speed=Mathf.MoveTowards(Agent.speed,targetSpeed,Time.deltaTime*2.5f);
    repath-=Time.deltaTime;if(repath<=0){repath=.16f;var target=pursuitTarget;if(distance>6&&!d.Player.InCar)target+=Vector3.ClampMagnitude(d.Scene.Walker.velocity,3)*.3f;if(NavMesh.SamplePosition(target,out var goal,2,NavMesh.AllAreas))Agent.SetDestination(goal.position);}
    steps-=Time.deltaTime;if(steps<=0&&Agent.velocity.sqrMagnitude>.2f){steps=Mathf.Clamp(1.65f/Agent.velocity.magnitude,.25f,.48f);d.Audio.MonsterFootstep(Agent.transform.position);}growl-=Time.deltaTime;if(growl<=0){growl=distance<7?3.7f:7.5f;d.Audio.HorrorAt(p.Index%2==0?"growl":"breath",Agent.transform.position,distance<7?.42f:.29f);}
+   /* V30 (playtest): it stood at the edge of where it can go while you stood out of reach - a few seconds stuck there and it gives up, back into the dark */
+   if(!d.Player.InCar&&Agent.hasPath&&!Agent.pathPending&&Agent.pathStatus!=NavMeshPathStatus.PathComplete&&Agent.remainingDistance<1.2f&&distance>3.5f){stuckFor+=Time.deltaTime;if(stuckFor>3f){stuckFor=0;GaveUp++;var from=Agent.transform.position;Complete();d.Say(ServiceScript.Escaped);StartCoroutine(Recede(from));return;}}else stuckFor=0;
    var delta=pursuitTarget-Agent.transform.position;bool blocked=Physics.Linecast(Agent.transform.position+Vector3.up,d.Scene.View.transform.position,out var obstruction,~((1<<8)|(1<<9)),QueryTriggerInteraction.Ignore)&&obstruction.collider!=d.Scene.Walker;if(d.Player.InCar?delta.magnitude<2.25f:delta.magnitude<1.55f&&!blocked)Catch();
   }
   // V29 ("3rd night not that hard as v27 1st night... the 1st floor monster"): night three at Vale's it comes out of the
