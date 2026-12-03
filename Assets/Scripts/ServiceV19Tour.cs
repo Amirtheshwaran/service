@@ -302,7 +302,7 @@ namespace ServiceGameV2 {
    // ---- V25: the Correll branch (night one you told Walter somebody ought to do something about the dog)
    if(Want("16")){d.BeginShift(1);d.PaperOpen=false;NoCard();d.CorrellBranch=true;ServiceDialogue.ForcePick=1;Begin("16-night2-correll-branch");var p=P(0);
     yield return ArriveAt(p,"Correll drive");yield return ExitCar();yield return ToDoor(p);yield return Knock(p);
-    {float t=Time.time+40;while(d.Busy&&Time.time<t)yield return null;}Note("walter chasing "+d.Walter.Chasing+", rex gone "+(d.Life.DogTransform&&!d.Life.DogTransform.gameObject.activeInHierarchy));
+    {float t=Time.time+40;while(d.Busy&&Time.time<t)yield return null;}{float tz=Time.time+3;while(d.Player.Zooming&&Time.time<tz)yield return null;}Note("walter chasing "+d.Walter.Chasing+", rex gone "+(d.Life.DogTransform&&!d.Life.DogTransform.gameObject.activeInHierarchy));
     yield return Walk(d.Scene.Car.position-d.Scene.Car.right*2.2f,"run from Walter",true,12,()=>d.Phase!=ServicePhase.Playing||d.CanEnterCar||(d.Walter.AnimState=="Run"&&Vector3.Distance(Flat(d.Walter.Position),Flat(d.Scene.Walker.transform.position))>8.5f));
     // a look back: he is running after you
     {float tl=Time.time+1.3f;while(Time.time<tl&&d.Walter.Chasing){var wp=d.Walter.Position+Vector3.up*1.1f;var dl=wp-d.Scene.View.transform.position;float k=1-Mathf.Exp(-Time.deltaTime*9);d.Player.SmokeLook(Mathf.LerpAngle(Yaw,Mathf.Atan2(dl.x,dl.z)*Mathf.Rad2Deg,k),Mathf.Lerp(Pitch,-Mathf.Atan2(dl.y,new Vector2(dl.x,dl.z).magnitude)*Mathf.Rad2Deg,k));yield return null;}Note("looked back: walter "+d.Walter.AnimState+" at "+d.Walter.Speed.ToString("F1")+" m/s");}
@@ -375,6 +375,13 @@ namespace ServiceGameV2 {
      if(pi==2&&d.Scene.LateRoad)d.Scene.LateRoad.SetActive(true);var at=new Vector3(x,y,z);if(UnityEngine.AI.NavMesh.SamplePosition(at,out var nh,1.2f,UnityEngine.AI.NavMesh.AllAreas))at=nh.position;
      d.Player.SmokePlaceWalker(at);d.Player.SmokeLook(y0,8f);yield return Wait(.6f);Note(label);
      float tt=0;while(tt<6.5f){tt+=Time.deltaTime;d.Player.SmokeLook(Mathf.Lerp(y0,y1,Mathf.SmoothStep(0,1,tt/6.5f)),8f);yield return null;}yield return Wait(.8f);}
+    End();}
+   // 25: night one at Harrow's - deliver, leave his door open (no door beat), walk away down the path: the porch light goes out behind you
+   if(Want("25")){d.BeginShift(0);d.PaperOpen=false;NoCard();d.Docket.Find(e=>e.Property==0).Result=ServiceResult.Served;Begin("25-night1-harrow-porch-out");yield return ArriveAt(P(3),"Harrow drive");yield return UpTheDrive(P(3));yield return ExitCar();var p=P(3);yield return ToDoor(p);yield return Knock(p);yield return Deliver(p);yield return Wait(1f);
+    yield return Walk(p.OpeningCentre-p.Inward*1.7f,"out of Harrow, his door left open");
+    {var R=p.ApproachRoute;Vector3 away=R[0];for(int i=R.Length-1;i>=0;i--)if(Vector3.Distance(R[i],p.Door.position)>17){away=R[i];break;}int po=d.Omens.PorchOuts;yield return Walk(away,"down the path");d.Player.SmokeWalk=Vector2.zero;
+     float tb=Time.time+8;while(d.Omens.PorchOuts==po&&Time.time<tb)yield return null;yield return Wait(.3f);tb=Time.time+6;while(d.Omens.Focusing&&Time.time<tb)yield return null;yield return Wait(2.5f);
+     Note("porch light went out: "+(d.Omens.PorchOuts>po)+", porch light on "+(p.PorchLight&&p.PorchLight.enabled)+", door beats "+d.Omens.DoorBeats);}
     End();}
    if(Want("24")){d.BeginShift(1);d.PaperOpen=false;NoCard();d.Docket.Find(e=>e.Property==0).Result=ServiceResult.Served;Begin("24-night2-the-road");
     var line=RoadLine();var north=Lane(line,false);var am=FindAnyObjectByType<ServiceAmbience27>();var car=d.Scene.Car;int i0=1,iH=Nearest(line,P(3).Mailbox.position);

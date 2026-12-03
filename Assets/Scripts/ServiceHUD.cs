@@ -28,7 +28,7 @@ namespace ServiceGameV2 {
   Button Action(Rect r,string caption,System.Action action,bool prominent=false,Transform parent=null){var t=Area(caption,r,parent);var image=t.gameObject.AddComponent<Image>();image.color=Color.clear;var b=t.gameObject.AddComponent<Button>();var text=Label(new Rect(0,0,r.width,r.height),caption,prominent?27:20,null,t);b.targetGraphic=text;var colors=b.colors;colors.normalColor=white;colors.highlightedColor=Color.white;colors.selectedColor=new Color(1,.8f,.53f);colors.pressedColor=accent;colors.fadeDuration=.13f;b.colors=colors;b.onClick.AddListener(()=>{action();last="";});if(!firstButton)firstButton=b;return b;}
   void Rule(float x,float y,float w,Color? color=null){Block(new Rect(x,y,w,1),color??new Color(.23f,.29f,.28f));}
   void Line(Vector2 a,Vector2 b,float width,Color color){var t=Block(new Rect(a.x,a.y,Vector2.Distance(a,b),width),color).rectTransform;t.pivot=new Vector2(0,.5f);t.localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(b.y-a.y,b.x-a.x)*Mathf.Rad2Deg);}
-  string Context(){if(d.Busy||d.Horror.Caught||(d.Scenes&&d.Scenes.FinaleRunning))return ""; /* V29 (frame review): no "Close the door" over her face in the finale */if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Focusing||(d.Omens&&d.Omens.BrakeShowing)?"":d.Horror.Lingering?(d.Player.IsStarting?"Turning the ignition…":d.Player.EngineRunning?"":"Space   Ignition"):d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":d.Player.EngineRunning?"E   Leave vehicle":"E   Leave vehicle     /     Space   Ignition"):"";
+  string Context(){if(d.Busy||d.Horror.Caught||(d.Scenes&&d.Scenes.FinaleRunning))return ""; /* V29 (frame review): no "Close the door" over her face in the finale */if(d.Player.InCar)return d.CanFinish?"E   File shift report":d.Focusing||d.Player.LookEasing||(d.Omens&&d.Omens.BrakeShowing)?"":d.Horror.Lingering?(d.Player.IsStarting?"Turning the ignition…":d.Player.EngineRunning?"":"Space   Ignition"):d.Player.Speed<.8f?(d.Player.IsStarting?"Turning the ignition…":d.Player.EngineRunning?"E   Leave vehicle":"E   Leave vehicle     /     Space   Ignition"):"";
    if(d.Horror.Active)return d.CanEnterCar?"E   Enter vehicle":""; // V30: in a chase the papers and doors wait (E did nothing there)
    noteTarget=-1;
    if(d.CanEnterCar)return "E   Enter vehicle";
@@ -176,10 +176,10 @@ namespace ServiceGameV2 {
   void Playing(string context){bool talking=d.Dialogue&&d.Dialogue.Active;
    // Fears to Fathom style: a small centre dot on foot, prompts just under it, named subtitles and numbered replies while talking.
    // V22: the dot has a dark rim and the use-ring a dark halo, so both read against a torch-lit door or a white note
-   if(!d.Player.InCar&&!talking&&!d.Horror.Caught){Block(new Rect(637,357,6,6),new Color(0,0,0,.45f));Block(new Rect(638,358,4,4),new Color(1,1,1,.62f));if(context.Length>0&&d.NoteOpen<0){Ring(640,360,27,new Color(0,0,0,.55f));Ring(640,360,23,new Color(1,1,1,.92f));}}
+   if(!d.Player.InCar&&!talking&&!d.Horror.Caught&&!d.Player.LookEasing){Block(new Rect(637,357,6,6),new Color(0,0,0,.45f));Block(new Rect(638,358,4,4),new Color(1,1,1,.62f));if(context.Length>0&&d.NoteOpen<0){Ring(640,360,27,new Color(0,0,0,.55f));Ring(640,360,23,new Color(1,1,1,.92f));}}
    if(noteTarget>=0&&d.NoteOpen<0&&!d.Player.InCar&&!talking)NoteMark();
    if(d.NoteOpen>=0&&!d.Player.InCar){HeldNote(d.NoteOpen);return;}
-   if(context.Length>0&&!talking&&(d.Player.InCar||!d.Notice.Contains('\n'))){if(d.Player.InCar)Label(new Rect(160,658,960,35),context,19).alignment=TextAnchor.MiddleCenter;else Prompt(context);}
+   if(context.Length>0&&!talking&&!d.Player.LookEasing&&(d.Player.InCar||!d.Notice.Contains('\n'))){if(d.Player.InCar)Label(new Rect(160,658,960,35),context,19).alignment=TextAnchor.MiddleCenter;else Prompt(context);}
    // V27 redo ("add color to differentiate... the name of who's talking"): residents' names amber, your own replies a cool
    // grey-blue (name and line), and a small "E  NEXT" while a line waits for you, visual-novel style
    if(talking){var dl=d.Dialogue;bool you=dl.Speaker=="You";Label(new Rect(205,552,870,26),dl.Speaker.ToUpperInvariant(),15,you?youName:accent).alignment=TextAnchor.MiddleCenter;var said=Shade(Label(new Rect(185,578,910,64),dl.Line,21));said.alignment=TextAnchor.MiddleCenter;if(you)said.color=youLine;

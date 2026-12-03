@@ -4,7 +4,7 @@ namespace ServiceGameV2 {
  public sealed class ServiceStorm:MonoBehaviour {
   ServiceDirector d;Light flash;float nextFlash,exposureCheck,flashTime=-1;Color baseFog;
   ParticleSystem.Particle[] cabinParticles;
-  public int CabinDropsRemoved {get;private set;}
+  public int CabinDropsRemoved {get;private set;} public int ZoomDropsRemoved {get;private set;} ParticleSystemRenderer rainRenderer;float rainLength=-1f; /* V30 r37 */
   public bool Sheltered {get;private set;}
   public bool IsRaining=>d&&d.Scene.Rain;
   public bool FlashesEnabled=true;
@@ -35,11 +35,11 @@ namespace ServiceGameV2 {
    RenderSettings.fogColor=Color.Lerp(baseFog,new Color(.77f,.80f,.89f),FlashStrength*.4f);d.Scene.View.backgroundColor=RenderSettings.fogColor;
   }
   void LateUpdate(){
-   if(!d||d.Phase==ServicePhase.Paused||!d.Scene.Rain||Vector3.Distance(d.Scene.View.transform.position,d.Scene.Car.position)>14)return;
-   var rain=d.Scene.Rain;int capacity=rain.main.maxParticles;if(cabinParticles==null||cabinParticles.Length<capacity)cabinParticles=new ParticleSystem.Particle[capacity];
+   if(!d||d.Phase==ServicePhase.Paused||!d.Scene.Rain)return;
+   var rain=d.Scene.Rain;var view=d.Scene.View;float fov=view.fieldOfView;bool zoom=fov<56f;if(!rainRenderer){rainRenderer=rain.GetComponent<ParticleSystemRenderer>();if(rainRenderer)rainLength=rainRenderer.lengthScale;}if(rainRenderer){float want=rainLength*Mathf.Clamp(fov/66f,.25f,1f);if(Mathf.Abs(rainRenderer.lengthScale-want)>.01f)rainRenderer.lengthScale=want;}bool cabin=Vector3.Distance(view.transform.position,d.Scene.Car.position)<=14;if(!cabin&&!zoom)return;int capacity=rain.main.maxParticles;if(cabinParticles==null||cabinParticles.Length<capacity)cabinParticles=new ParticleSystem.Particle[capacity];
    int count=rain.GetParticles(cabinParticles);bool changed=false;var space=rain.main.simulationSpace;
    for(int i=0;i<count;i++){var world=space==ParticleSystemSimulationSpace.World?cabinParticles[i].position:rain.transform.TransformPoint(cabinParticles[i].position);var local=d.Scene.Car.InverseTransformPoint(world);
-    if(Mathf.Abs(local.x)<.91f&&local.y>.15f&&local.y<1.95f&&local.z> -1.85f&&local.z<1.25f){cabinParticles[i].remainingLifetime=-1;CabinDropsRemoved++;changed=true;}
+    if(Mathf.Abs(local.x)<.91f&&local.y>.15f&&local.y<1.95f&&local.z> -1.85f&&local.z<1.25f){if(cabin){cabinParticles[i].remainingLifetime=-1;CabinDropsRemoved++;changed=true;}}else if(zoom&&(world-view.transform.position).sqrMagnitude<20f){cabinParticles[i].remainingLifetime=-1;ZoomDropsRemoved++;changed=true;}
    }if(changed)rain.SetParticles(cabinParticles,count);
   }
   public void TriggerLightning(){flashTime=Time.time;nextFlash=Time.time+Random.Range(24f,46f);LightningCount++;StartCoroutine(ThunderAfter(Random.Range(1.4f,3.4f)));}

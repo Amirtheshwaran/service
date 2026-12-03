@@ -26,12 +26,14 @@ namespace ServiceGameV2 {
   // V30 (frame review: the line said a lamp came on while the lights went out, out of sight behind you): you look back
   // at his house - and the porch light goes out while you are looking at it
   public bool Focusing {get;private set;} public int PorchOuts {get;private set;}
-  System.Collections.IEnumerator PorchOut(ServiceProperty p,bool say){PorchOuts++;var at=(p.PorchLight?p.PorchLight.transform.position:p.Door.position+Vector3.up*2.2f);
-   bool look=!(d.IsSmoke&&!d.IsTour)&&!d.Player.InCar&&!d.Busy&&!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active)&&!(d.Walter&&d.Walter.Chasing)&&!d.PaperOpen&&d.NoteOpen<0;if(look){d.Hold(true);Focusing=true;}
-   float t=0;while(look&&t<.75f){t+=Time.deltaTime;d.Player.ScareLook(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+  System.Collections.IEnumerator PorchOut(ServiceProperty p,bool say){PorchOuts++;var at=Vector3.Lerp(p.PorchLight?p.PorchLight.transform.position:p.Door.position+Vector3.up*2.2f,p.Door.position+Vector3.up*1.6f,.5f);
+   bool look=false;if(!(d.IsSmoke&&!d.IsTour)&&!d.Player.InCar)for(float w=0;w<3f&&!(look=d.FreeToLook);w+=Time.deltaTime)yield return null;if(look){d.Hold(true);Focusing=true;} /* V30 r37 */
+   float t=0;while(look&&t<2f&&(t<.75f||!d.Player.OnTarget(at,6f))){t+=Time.deltaTime;d.Player.ScareLook(at,ServicePlayer.EaseBlend(t,4f));yield return null;}
    if(p.PorchLight)p.PorchLight.enabled=false;if(p.WindowLight)p.WindowLight.enabled=false;d.Audio.HorrorAt("woodstress",p.Door.position,.18f);
-   t=0;while(look&&t<1.1f){t+=Time.deltaTime;d.Player.ScareLook(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   t=0;while(look&&t<1.3f){t+=Time.deltaTime;d.Player.ScareLook(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
    if(look){Focusing=false;d.Hold(false);}{float w=0;while(w<8f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;yield return null;}}if((say||look)&&string.IsNullOrEmpty(d.Notice)&&!d.Horror.Active)d.Say(ServiceScript.LightsOut);}
+  public int ValeLooks {get;private set;} /* V30 r37 */
+  System.Collections.IEnumerator ValeLook(Vector3 at){d.Hold(true);Focusing=true;ValeLooks++;float t=0;while(t<1.4f&&ValeStage==2&&d.Phase==ServicePhase.Playing&&!d.Horror.Active){t+=Time.deltaTime;d.Player.ScareLook(at,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}Focusing=false;d.Hold(false);}
   bool Quiet=>string.IsNullOrEmpty(d.Notice)&&!d.Busy&&!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active);
   bool Inside(int i){var p=d.Property(i);return p.InteriorBounds.Contains(d.Scene.Walker.transform.position+Vector3.up*.9f);}
   readonly bool[] passed=new bool[6];int passes;public int PassOuts {get;private set;} public static bool PassInTests;
@@ -74,7 +76,7 @@ namespace ServiceGameV2 {
   void EndBrake(){if(!brakeOwns)return;brakeOwns=false;if(d.Vehicle)d.Vehicle.BrakeLampSag=1f;d.Player.FovPull=0;if(d.PaperOpen&&d.Scene.View)d.Scene.View.fieldOfView=68;if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}
    var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var ag=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(ag)ag.enabled=true;}}
   void Update(){
-   if(!d||d.Phase!=ServicePhase.Playing)return;var walker=d.Scene.Walker.transform.position;PassServed();BrakeFigure();
+   if(keyFadeStart>=0f&&glimpseLight){float q=(Time.time-keyFadeStart)/keyFadeDur;if(q>=1f){glimpseLight.enabled=false;keyFadeStart=-1f;}else glimpseLight.intensity=keyFadeFrom*(1f-q);} /* V30 r37c: the key fades */if(!d||d.Phase!=ServicePhase.Playing)return;var walker=d.Scene.Walker.transform.position;PassServed();BrakeFigure();
    if(d.NightIndex==0){
     DoorBeat();
     // Harrow: the porch light goes out behind you
@@ -103,8 +105,10 @@ namespace ServiceGameV2 {
    if(doorBeatAt<0){doorBeatAt=Time.time+Random.Range(1.1f,2.2f);return;}
    if(Time.time<doorBeatAt)return;
    doorBeatDone=true;DoorBeats++;Fired++;if(doorBeatHouse==3)porchDone=true;StartCoroutine(DoorBeatRun(p));}
-  System.Collections.IEnumerator DoorBeatRun(ServiceProperty p){
-   DoorBeatRunning=true;if(d.Audio)d.Audio.Quiet(3f,.7f);
+  bool doorLightsDone;public int DoorBeatLooks {get;private set;} /* V30 r37b */
+   System.Collections.IEnumerator DoorBeatLook(ServiceProperty p){d.Hold(true);Focusing=true;DoorBeatLooks++;var at=p.OpeningCentre+Vector3.up*1.3f;float t=0,after=0;while(t<7f&&after<.7f&&d.Phase==ServicePhase.Playing&&!d.Horror.Active){t+=Time.deltaTime;if(doorLightsDone)after+=Time.deltaTime;d.Player.ScareLook(at,ServicePlayer.EaseBlend(t,3f),26f,4f);yield return null;}Focusing=false;d.Hold(false);}
+   System.Collections.IEnumerator DoorBeatRun(ServiceProperty p){
+   DoorBeatRunning=true;doorLightsDone=false;if(d.FreeToLook)StartCoroutine(DoorBeatLook(p));if(d.Audio)d.Audio.Quiet(3f,.7f);
    d.Audio.HorrorAt("woodstress",p.Door.position+Vector3.up,.6f);yield return new WaitForSeconds(.45f);
    d.DoorOpenedByItself(p.Index);if(d.Life)d.Life.OpenDoor(p,true,false,2.8f);if(d.Dread)d.Dread.Pulse(.35f);
    yield return new WaitForSeconds(1.6f);
@@ -112,7 +116,7 @@ namespace ServiceGameV2 {
    lights.Sort((a,b)=>Vector3.Distance(b.transform.position,p.Door.position).CompareTo(Vector3.Distance(a.transform.position,p.Door.position)));
    if(p.PorchLight&&p.PorchLight.enabled)lights.Add(p.PorchLight);
    foreach(var l in lights){if(!l)continue;l.enabled=false;killed.Add(l);d.Audio.HorrorAt("lightsout",l.transform.position,.22f);yield return new WaitForSeconds(Random.Range(.28f,.5f));}
-   foreach(var h in p.GetComponentsInChildren<ServiceHearth>())h.Snuff();
+   doorLightsDone=true;foreach(var h in p.GetComponentsInChildren<ServiceHearth>())h.Snuff();
    yield return new WaitForSeconds(.9f);if(Quiet)d.Say(ServiceScript.OmenDoorOpened);DoorBeatRunning=false;}
   void Upstairs(bool hard){
    if(d.ResultAt(1)!=ServiceResult.Pending&&upstairsBeats>=2)return;
@@ -143,16 +147,17 @@ namespace ServiceGameV2 {
     foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",true);a.speed=1.7f;var run=a.HasState(0,Animator.StringToHash("Run"))?"Run":a.HasState(0,Animator.StringToHash("Pursuing"))?"Pursuing":null;if(run!=null)a.CrossFadeInFixedTime(run,.05f,0);}
     return;}
    // gone before you're level with it
-   {float k=Mathf.Clamp01((Time.time-crossStart)/CrossTime);var pos=Vector3.Lerp(crossFrom,crossTo,k);ent.transform.position=pos;glimpseAt=pos;d.Player.ScareLook(pos+Vector3.up*1.3f,1-Mathf.Exp(-Time.deltaTime*6f));} /* V30 r35: the car stops dead and your eyes follow it across */
+   {float k=Mathf.Clamp01((Time.time-crossStart)/CrossTime);var pos=Vector3.Lerp(crossFrom,crossTo,k);ent.transform.position=pos;glimpseAt=pos;if(k<.65f)d.Player.ScareLook(pos+Vector3.up*1.3f,1-Mathf.Exp(-Time.deltaTime*6f));} /* V30 r35: the car stops dead and your eyes follow it across */
    if(Time.time>glimpseUntil||Vector3.Distance(car.position,glimpseAt)<13)EndGlimpse();
   }
   public int GlimpseFlashes {get;private set;}
   System.Collections.IEnumerator GlimpseFlash(){yield return new WaitForSeconds(.35f);if(glimpseUntil>0&&d.Storm&&d.Storm.FlashesEnabled&&!(d.Audio&&d.Audio.Hush)&&d.Player.InCar){GlimpseFlashes++;d.Storm.TriggerLightning();}}
   Vector3 crossFrom,crossTo;float crossStart;public static float CrossTime=1.5f; /* V30 */
   Light glimpseLight;public static float GlimpseKey=22f; /* the treeline creature is pale: a touch is enough (100 made it glow) */
-  public void KeyOn(Vector3 at,float k=0){var car=d.Scene.Car;if(!glimpseLight){var go=new GameObject("V30 glimpse key light");go.transform.SetParent(transform,false);glimpseLight=go.AddComponent<Light>();glimpseLight.type=LightType.Spot;glimpseLight.color=new Color(1f,.91f,.73f);glimpseLight.range=9f;glimpseLight.spotAngle=36f;glimpseLight.innerSpotAngle=22f;glimpseLight.shadows=LightShadows.None;}
-   var toCar=car.position-at;toCar.y=0;var from=at+toCar.normalized*5.5f+Vector3.up*.8f;glimpseLight.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at+Vector3.up*1.3f-from));glimpseLight.intensity=k>0?k:GlimpseKey;glimpseLight.enabled=true;}
-  public void KeyOff(){if(glimpseLight)glimpseLight.enabled=false;}
+  public void KeyOn(Vector3 at,float k=0,Vector3 toward=default,float near=0f,Color tint=default){keyFadeStart=-1f;var car=d.Scene.Car;if(!glimpseLight){var go=new GameObject("V30 glimpse key light");go.transform.SetParent(transform,false);glimpseLight=go.AddComponent<Light>();glimpseLight.type=LightType.Spot;glimpseLight.color=new Color(1f,.91f,.73f);glimpseLight.range=9f;glimpseLight.spotAngle=36f;glimpseLight.innerSpotAngle=22f;glimpseLight.shadows=LightShadows.None;}
+   var toCar=(toward!=Vector3.zero?toward:car.position)-at;toCar.y=0;var kd=toCar.normalized;var from=near>0f?at+kd*Mathf.Min(near,toCar.magnitude*.7f+.3f)+Vector3.Cross(Vector3.up,kd)*.8f+Vector3.up*2.3f:at+kd*Mathf.Min(5.5f,toCar.magnitude*.7f+.5f)+Vector3.up*.8f;glimpseLight.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at+Vector3.up*(near>0f?1.6f:1.3f)-from));glimpseLight.intensity=k>0?k:GlimpseKey;glimpseLight.color=tint.a>0f?tint:new Color(1f,.91f,.73f);glimpseLight.spotAngle=near>0f?50f:36f;glimpseLight.enabled=true;}
+  float keyFadeStart=-1f,keyFadeDur=1f,keyFadeFrom;public void KeyFade(float dur){if(!glimpseLight||!glimpseLight.enabled){keyFadeStart=-1f;return;}keyFadeFrom=glimpseLight.intensity;keyFadeDur=Mathf.Max(.05f,dur);keyFadeStart=Time.time;}
+  public void KeyOff(){keyFadeStart=-1f;if(glimpseLight)glimpseLight.enabled=false;}
   void EndGlimpse(){KeyOff();var ent=d.Scene.Entity;if(ent){ent.SetActive(false);var agent=ent.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;}treelineDone=true;glimpseUntil=0;glimpseSaidAt=Time.time+1.4f;}
   // ---- V22 Vale hall glimpse
   public void CancelGlimpses(){if(ValeStage>0)EndVale(false);if(brakeOwns){brakeOwns=false;if(d.Vehicle)d.Vehicle.BrakeLampSag=1f;d.Player.FovPull=0;}if(brakeLook!=null){StopCoroutine(brakeLook);brakeLook=null;Focusing=false;}}
@@ -217,7 +222,7 @@ namespace ServiceGameV2 {
    if(rushed&&ValeStage<3){ValeStage=3;valeT=Time.time-.0001f;valeE=at;valeDur=.9f;Play(ent,"Retreating",.15f);t=0;}
    else if(rushed&&ValeStage==3&&valeDur>.9f){valeE=at;valeT=Time.time-.0001f;valeDur=.9f;t=0;}
    var look=view.position-at;look.y=0;if(look.sqrMagnitude>.01f)ent.transform.rotation=Quaternion.RotateTowards(ent.transform.rotation,Quaternion.LookRotation(look),90*Time.deltaTime);
-   if(ValeStage==1){float k=Mathf.Clamp01(t/valeWalk);ent.transform.position=Vector3.Lerp(valeH,valeE,Mathf.SmoothStep(0,1,k));if(k>=1){ValeStage=2;valeT=Time.time;Play(ent,"Watching",.25f);d.Audio.HorrorAt("breath",valeE+Vector3.up*1.4f,.2f);if(d.Dread)d.Dread.Pulse(.35f);}}
+   if(ValeStage==1){float k=Mathf.Clamp01(t/valeWalk);ent.transform.position=Vector3.Lerp(valeH,valeE,Mathf.SmoothStep(0,1,k));if(k>=1){ValeStage=2;valeT=Time.time;Play(ent,"Watching",.25f);if(d.FreeToLook&&d.Player.LookableAt(valeE+Vector3.up*1.4f,110f,ent.transform))StartCoroutine(ValeLook(valeE+Vector3.up*1.4f));d.Audio.HorrorAt("breath",valeE+Vector3.up*1.4f,.2f);if(d.Dread)d.Dread.Pulse(.35f);}}
    else if(ValeStage==2){PeekHold=t;if(t>(valePeek?3.5f:3f)){ValeStage=3;valeT=Time.time;valeDur=valePeek?1.1f:Mathf.Max(2.2f,valeWalk*1.1f);if(!valePeek)Play(ent,"Retreating",.2f);}}
    else{float k=Mathf.Clamp01(t/valeDur);ent.transform.position=Vector3.Lerp(valeE,valeH,Mathf.SmoothStep(0,1,k));if(k>=1)EndVale(true);}
   }

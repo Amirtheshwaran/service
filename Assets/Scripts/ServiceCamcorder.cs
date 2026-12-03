@@ -31,7 +31,7 @@ namespace ServiceGameV2 {
   public void Set(int level){Level=Mathf.Clamp(level,Lowest,3);PlayerPrefs.SetInt(Pref,Level);Apply();}
   // V21: tape damage while a threat is close (set by ServiceDread each frame, 0..1).
   public static float Glitch;
-  void Update(){if(Screen.height!=lastHeight||Level!=lastLevel)Apply();if(mat){mat.SetFloat("_Glitch",Mathf.Clamp01(Mathf.Max(Glitch,ServiceJumpscare.Glitch)));mat.SetFloat("_GlitchTime",Time.unscaledTime);}}
+  void Update(){if(Screen.height!=lastHeight||Level!=lastLevel)Apply();if(mat){mat.SetFloat("_Glitch",Mathf.Clamp01(Mathf.Max(Time.time<ServicePlayer.LookEaseUntil?Mathf.Min(Glitch,.1f):Glitch,ServiceJumpscare.Glitch)));mat.SetFloat("_GlitchTime",Time.unscaledTime);}}
   void OnDestroy(){Glitch=0;if(mat)mat.SetFloat("_Glitch",0);}
   void Apply(){
    lastHeight=Screen.height;lastLevel=Level;

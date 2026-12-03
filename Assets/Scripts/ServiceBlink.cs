@@ -39,7 +39,7 @@ namespace ServiceGameV2 {
    yield return new WaitForSeconds(closedFor);yield return Lids(0,.16f);if(show&&d.Dread)d.Dread.Pulse(.5f);}
   public static bool QuietInTests; // the base regression walk to each table keeps her away; her own tests do not set it
   public bool HasFigure=>figure;
-  public static float RoadKey=40f; /* V30 r35: Sofia is darker than the pale runner (22) */
+  public float JuneSlide {get;private set;} public static float RoadKey=40f; /* V30 r35: Sofia is darker than the pale runner (22) */
   public void ResetForShift(){StopAllCoroutines();running=Focusing=false;if(d&&d.Omens)d.Omens.KeyOff();closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;route9Done=route9SpotSet=false;if(figure)figure.SetActive(false);}
   void Pose(float at,float speed){if(figureAnim&&figureAnim.runtimeAnimatorController){figureAnim.Play(0,0,at);figureAnim.Update(0);figureAnim.speed=speed;}
    /* V30 (r34, glitchy models): the Sophia FBX is a Legacy rig, so her controller state has no motion and the Animator calls above do nothing. The legacy idle is what poses her: loop it, never cull it, hold the pose and sample it at once, so a stale or bind (T) pose is never drawn */
@@ -98,10 +98,10 @@ namespace ServiceGameV2 {
   IEnumerator Route9June(Vector3 at){running=true;Shows++;LastSpot=3;Route9Shows++;d.Hold(true); // V29 (review): held from the first moment, so the papers cannot go down under her
    if(d.Story)d.Story.MusicBox(at+Vector3.up*1f,11f,.32f,"lullaby");yield return new WaitForSeconds(.9f);
    if(d.ResultAt(2)!=ServiceResult.Pending||(d.Scenes&&d.Scenes.FinaleRunning)){if(d.Story)d.Story.StopMusicBox();if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;yield break;}
-   Blinks++;yield return Lids(1,.08f); /* V30 (r34, glitchy models): June no longer pops in with your eyes open - the swap is behind a blink, as at every other sighting */
+   Blinks++;yield return Lids(1,.08f);{var jv=d.Scene.View.transform;var js=jv.right;js.y=0;js.Normalize();foreach(float o in new[]{0f,-.3f,.3f,-.6f,.6f,-.9f,.9f}){var c=at+js*o;if(o!=0f){if(!UnityEngine.AI.NavMesh.SamplePosition(c,out var jh,.4f,UnityEngine.AI.NavMesh.AllAreas))continue;c=jh.position;}bool clear=true;foreach(float sx in new[]{0f,-.35f,.35f})if(!ServiceInteraction.Clear(jv.position,c+Vector3.up*1f+js*sx,figure.transform,d.Scene.Walker.transform)){clear=false;break;}if(clear){at=c;route9Spot=c;JuneSlide=o;break;}}} /* V30 r37c */ /* V30 (r34, glitchy models): June no longer pops in with your eyes open - the swap is behind a blink, as at every other sighting */
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
    Pose(.3f,.05f);yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);
-   d.Hold(true);var head=at+Vector3.up*1.45f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   d.Hold(true);var head=at+Vector3.up*1.05f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
    {float w=0;while(w<1.5f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}} // V29 (review): a moment for the line already up
    if(d.Dread)d.Dread.Pulse(.5f);d.Say(ServiceScript.Route9June);if(d.Story)d.Story.Unlock("face");
    t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
@@ -114,8 +114,8 @@ namespace ServiceGameV2 {
    // held in her idle, barely breathing - a person standing where no one should be
    Pose(Random.Range(.2f,.6f),.06f);
    yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);if(d.Dread)d.Dread.Pulse(.45f);if(which==0)d.Narrate(ServiceScript.ApparitionWhisper);
-   if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;if(d.Omens)d.Omens.KeyOn(at,RoadKey);} /* V30 r35: lit where the car stopped short of her */ // V29: from the car your eyes go to her (the road vision)
-   float t=0;while(t<hold){t+=Time.deltaTime;if(which==2)d.Player.ScareLook(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f),18f);var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
+   if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;if(d.Omens)d.Omens.KeyOn(at,RoadKey);d.ClearNotice();} /* V30 r35: lit where the car stopped short of her */ // V29: from the car your eyes go to her (the road vision)
+   float t=0;while(t<hold){t+=Time.deltaTime;if(which==2){d.Player.ScareLook(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f),18f);if(t>=1.1f&&!string.IsNullOrEmpty(line)&&string.IsNullOrEmpty(d.Notice)){d.Say(line);line=null;}}var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
     if(dd.sqrMagnitude>.01f)figure.transform.rotation=Quaternion.RotateTowards(figure.transform.rotation,Quaternion.LookRotation(dd.normalized),40*Time.deltaTime);yield return null;}
    if(which==2){Focusing=false;if(d.Omens)d.Omens.KeyOff();}
    // V27 ("the girl that appears is more funny than scary"; "she suddenly comes"): on foot she is nearer at each blink,

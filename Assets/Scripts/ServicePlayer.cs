@@ -24,7 +24,7 @@ namespace ServiceGameV2
         public bool SmokeBrake;
         public bool Braking { get; private set; } /* V30: the brake lights */
         public float Throttle { get; private set; }
-        float stopHold,zoomUntil,slamUntil; public static float ZoomFov=40f,ZoomMin=22f,ZoomFrame=3.2f,SlamRate=26f,SlamHold=1.3f;float zoomTo=40f,zoomMin=99f;bool slammed;public int ScareLooks {get;private set;} public static System.Action<string> ScareNote; /* V30 r36: tours log each look */ public int Slams {get;private set;} public bool Zooming=>Time.time<zoomUntil; public bool Slamming=>Time.time<slamUntil; /* V30 r35: scare zoom + hard stop */ /* V30: an S-stop holds the car while the thing stands in the mirror */
+        float stopHold,zoomUntil,slamUntil; public static float ZoomFov=40f,ZoomMin=14f,ZoomFrame=2f,SlamRate=26f,SlamHold=1.3f;float zoomTo=40f,zoomMin=99f;Vector3 zoomAt;float carYaw0,carPitch0;bool carRestore,scareCall;public static float LookEaseUntil; /* V30 r37c */ public bool LookEasing=>Time.time<zoomUntil+1.2f;bool slammed;public int ScareLooks {get;private set;} public static System.Action<string> ScareNote; /* V30 r36: tours log each look */ public int Slams {get;private set;} public bool Zooming=>Time.time<zoomUntil; public bool Slamming=>Time.time<slamUntil; /* V30 r35: scare zoom + hard stop */ /* V30: an S-stop holds the car while the thing stands in the mirror */
         public float FovPull; /* V30: 0 = none; otherwise the field of view the game is easing to (the glance at the mirror) */
         public float SteeringInput=>steer;
         public float SignedSpeed=>speed;
@@ -91,7 +91,7 @@ namespace ServiceGameV2
             TickStamina(Time.deltaTime);
             if (d.InputBlocked || d.Scare && d.Scare.Playing) { HoldVehicle(); return; } // V27: the jumpscare owns the view
             Vector2 look = d.Focusing ? Vector2.zero : d.IsSmoke ? SmokeMouse : Mouse.current == null ? Vector2.zero : Mouse.current.delta.ReadValue();
-            float backTarget=LookBackTarget;
+            if(carRestore&&look.sqrMagnitude>.5f)carRestore=false;float backTarget=LookBackTarget;
             if(backTarget==0&&Mathf.Abs(lookBack)<5)yaw += look.x * Sensitivity;
             pitch = Mathf.Clamp(pitch - look.y * Sensitivity, InCar ? -35 : -65, InCar ? 48 : 70);
             if (InCar)
@@ -229,8 +229,9 @@ namespace ServiceGameV2
             if(!s)return;if(d.Scare&&d.Scare.Playing)return;bool active=d.Phase==ServicePhase.Playing&&!d.PaperOpen;
             if(blur)blur.intensity.value=active?MotionBlurAmount:0;
             if(!active)return;
-            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,FovPull>1f&&InCar?FovPull:Time.time<zoomUntil?zoomTo:!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*(FovPull>1f&&InCar?4f:Time.time<zoomUntil?5f:6f)));if(Time.time<zoomUntil)zoomMin=Mathf.Min(zoomMin,s.View.fieldOfView);else if(zoomMin<98f){if(ScareNote!=null)ScareNote("look over, zoomed in to "+zoomMin.ToString("F0")+" deg");zoomMin=99f;}
+            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,FovPull>1f&&InCar?FovPull:Time.time<zoomUntil?Mathf.Lerp(zoomTo,68f,Mathf.InverseLerp(10f,35f,Vector3.Angle(s.View.transform.forward,zoomAt-s.View.transform.position))):!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*(FovPull>1f&&InCar?4f:Time.time<zoomUntil?5f:Time.time<zoomUntil+1.2f?2.5f:6f)));if(Time.time<zoomUntil)zoomMin=Mathf.Min(zoomMin,s.View.fieldOfView);else if(zoomMin<98f){if(ScareNote!=null)ScareNote("look over, zoomed in to "+zoomMin.ToString("F0")+" deg");zoomMin=99f;}
             if(InCar){
+                if(carRestore&&Time.time>=zoomUntil){float rk=1-Mathf.Exp(-Time.deltaTime*3f);yaw=Mathf.LerpAngle(yaw,carYaw0,rk);pitch=Mathf.Lerp(pitch,carPitch0,rk);if((Mathf.Abs(Mathf.DeltaAngle(yaw,carYaw0))<.4f&&Mathf.Abs(pitch-carPitch0)<.4f)||Time.time>zoomUntil+3f)carRestore=false;} /* V30 r37c */
                 float motion=CameraMotion*Mathf.Clamp01(Speed/6);
                 var offset=new Vector3(-steer*motion*.018f,Mathf.Sin(Time.time*17)*motion*.0015f,-acceleration*CameraMotion*.0015f);
                 {float cj=d.Dread?d.Dread.Jolt:0,cn=Time.time*31f;offset+=new Vector3(Mathf.PerlinNoise(cn,.2f)-.5f,Mathf.PerlinNoise(.7f,cn)-.5f,0)*cj*.07f*CameraMotion;}
@@ -321,7 +322,7 @@ namespace ServiceGameV2
             StopEngine(); IgnitionDelayPending = false; SmokeThrottle = 0; System.Array.Clear(saidPark,0,saidPark.Length); RefillStamina();
             TeleportCar(point, rotation);
             EnterCar();
-            FovPull=0;stopHold=0;zoomUntil=slamUntil=0;slammed=false;if(s.View)s.View.fieldOfView=68; /* V30 */
+            FovPull=0;stopHold=0;zoomUntil=slamUntil=0;slammed=false;carRestore=false;LookEaseUntil=0;if(s.View)s.View.fieldOfView=68; /* V30 */
         }
         public void TeleportCar(Vector3 point, Quaternion rotation)
         {
@@ -343,8 +344,12 @@ namespace ServiceGameV2
             s.View.transform.rotation=Quaternion.Slerp(s.View.transform.rotation,target,1-Mathf.Exp(-Time.deltaTime*(returning?14:7)));
         }
         /* V30 r35: a scare look - pulled to it and zoomed in; at the wheel above a crawl the car stops dead with a tyre screech */
-        public void ScareLook(Vector3 point,float blend,float slamNear=26f){if(Time.time>=zoomUntil+.4f){slammed=false;ScareLooks++;if(ScareNote!=null&&s&&s.View)ScareNote("scare look "+ScareLooks+": "+Vector3.Distance(s.View.transform.position,point).ToString("F1")+" m, "+(InCar?"in the car at "+Speed.ToString("F1")+" m/s":"on foot"));}if(InCar&&!slammed&&s&&s.Car){var gap=point-s.Car.position;gap.y=0;if(Speed<=3f)slammed=true;else if(gap.magnitude<slamNear){slammed=true;slamUntil=Time.time+SlamHold;Slams++;if(ScareNote!=null)ScareNote("stopped dead from "+Speed.ToString("F1")+" m/s, "+gap.magnitude.ToString("F1")+" m short, screech");if(d.Audio)d.Audio.Screech(s.Car.position,Speed);}}zoomUntil=Time.time+.3f;if(s&&s.View)zoomTo=Mathf.Clamp(2f*Mathf.Atan(ZoomFrame/Mathf.Max(.5f,Vector3.Distance(s.View.transform.position,point)))*Mathf.Rad2Deg,ZoomMin,ZoomFov);FocusOn(point,blend);}
-        public void FocusOn(Vector3 point,float blend){
+        public void ScareLook(Vector3 point,float blend,float slamNear=26f,float frame=0f){if(Time.time>=zoomUntil+.4f){slammed=false;ScareLooks++;if(InCar&&!carRestore){carYaw0=yaw;carPitch0=pitch;carRestore=true;}if(ScareNote!=null&&s&&s.View)ScareNote("scare look "+ScareLooks+": "+Vector3.Distance(s.View.transform.position,point).ToString("F1")+" m, "+(InCar?"in the car at "+Speed.ToString("F1")+" m/s":"on foot"));}if(InCar&&!slammed&&s&&s.Car){var gap=point-s.Car.position;gap.y=0;if(Speed<=3f)slammed=true;else if(gap.magnitude<slamNear){slammed=true;slamUntil=Time.time+SlamHold;Slams++;if(ScareNote!=null)ScareNote("stopped dead from "+Speed.ToString("F1")+" m/s, "+gap.magnitude.ToString("F1")+" m short, screech");if(d.Audio)d.Audio.Screech(s.Car.position,Speed);}}zoomUntil=Time.time+.3f;if(s&&s.View)zoomTo=Mathf.Clamp(2f*Mathf.Atan((frame>0f?frame:ZoomFrame)/Mathf.Max(.5f,Vector3.Distance(s.View.transform.position,point)))*Mathf.Rad2Deg,ZoomMin,ZoomFov);zoomAt=point;LookEaseUntil=zoomUntil+1.2f;scareCall=true;FocusOn(point,blend);scareCall=false;}
+        /* V30 r37: may a scare look take the view there - within maxAngle of where you look, and (sight) nothing in between */
+        public bool OnTarget(Vector3 point,float deg){if(!s||!s.View)return false;var v=s.View.transform;return Vector3.Angle(v.forward,point-v.position)<=deg;}
+        public static float EaseBlend(float t,float rate){return 1-Mathf.Exp(-Time.deltaTime*rate*Mathf.SmoothStep(.15f,1f,t/.5f));} /* V30 r37b: a turn that starts gently - no whip */
+        public bool LookableAt(Vector3 point,float maxAngle,Transform allowed=null,bool sight=true){if(!s||!s.View)return false;var v=s.View.transform;Vector3 to=point-v.position,f=v.forward;to.y=0;f.y=0;return Vector3.Angle(f,to)<=maxAngle&&(!sight||ServiceInteraction.Clear(v.position,point,allowed,s.Walker.transform));}
+        public void FocusOn(Vector3 point,float blend){if(!scareCall)carRestore=false;
             var offset=point-s.View.transform.position;
             if(InCar){var local=s.DriverSeat.InverseTransformDirection(offset);float ty=Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,tp=-Mathf.Atan2(local.y,new Vector2(local.x,local.z).magnitude)*Mathf.Rad2Deg-11;yaw=Mathf.LerpAngle(yaw,Mathf.Clamp(ty,-100,100),blend);pitch=Mathf.Lerp(pitch,Mathf.Clamp(tp,-35,48),blend);return;}
             float targetYaw=Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg;

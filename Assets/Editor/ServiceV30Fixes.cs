@@ -207,5 +207,15 @@ namespace ServiceGameV2.Editor {
     if(b0&&b0.gameObject.activeSelf&&tr.gameObject.activeSelf)L("LODPAIR both active under "+R9Path(tr.parent)+(tr.gameObject.activeInHierarchy?"":" [inactive parent]")+" lodgroup="+(tr.parent.GetComponentInParent<LODGroup>(true)?"yes":"NO")+" ("+b0.name+" + "+tr.name+")");}
    L("done: skinned "+nSk+", keyobj "+nKey+", "+sw.ElapsedMilliseconds+"ms");
   }
+  // V30 round 37c (zoom review): two tall grass clumps stood between the car stopped dead on Route 9 and Sofia on the
+  // shoulder and hid her legs for the whole zoomed look. Tall verge grass within 2.6 m of her spot, on the road side of it,
+  // is removed (grass behind her stays).
+  public static void ClearSofiaVerge(){
+   var scene=EditorSceneManager.OpenScene("Assets/Scenes/HollisCounty.unity");var cs=Object.FindFirstObjectByType<ServiceGameV2.CountyScene>(FindObjectsInactive.Include);
+   var a=cs.LateRoute[4].position;var b=cs.LateRoute[5].position;var f=b-a;f.y=0;f.Normalize();var side=Vector3.Cross(Vector3.up,f);var spot=a+side*3.6f;int n=0;var names=new List<string>();
+   foreach(var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None).ToList()){if(!t||!t.name.StartsWith("Grass_Tall"))continue;var o=t.position-spot;o.y=0;if(o.magnitude>2.6f||Vector3.Dot(o,side)>.6f)continue;names.Add(t.name+" "+t.position.ToString("F2"));Undo.DestroyObjectImmediate(t.gameObject);n++;}
+   Debug.Log("SERVICE fix: Sofia verge - removed "+n+" tall grass clumps: "+string.Join(", ",names)+" (her spot "+spot.ToString("F2")+")");
+   EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();
+  }
  }
 }

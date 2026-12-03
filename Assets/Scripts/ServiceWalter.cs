@@ -20,12 +20,13 @@ namespace ServiceGameV2 {
   public float Speed=>speed;public Vector3 Position=>walter?walter.transform.position:Vector3.zero;
   public void Initialize(ServiceDirector director){d=director;}
   public void ResetForShift(){StopAllCoroutines();Focusing=false;Chasing=false;Escaped=false;Closest=99;corners=new Vector3[0];}
-  public void Begin(ServiceResidents r){residents=r;walter=r?r.Correll:null;if(!walter)return;r.Release(0);r.Hold(0,true);Chasing=true;Escaped=false;speed=.9f;Closest=99;repath=0;corners=new Vector3[0];holdUntil=Time.time+Stare;animState=null;anim=null;
+  bool stareLook; /* V30 r37 */
+  public void Begin(ServiceResidents r){residents=r;walter=r?r.Correll:null;if(!walter)return;r.Release(0);r.Hold(0,true);Chasing=true;Escaped=false;speed=.9f;Closest=99;repath=0;corners=new Vector3[0];holdUntil=Time.time+Stare;stareLook=!(d.IsSmoke&&!d.IsTour)&&!d.Player.InCar&&d.Player.LookableAt(walter.transform.position+Vector3.up*1.6f,120f,walter.transform);animState=null;anim=null;
    d.Audio.Pursuit(true);if(d.Dread)d.Dread.Pulse(.6f);if(d.Player)d.Player.GiveAdrenaline(.7f);}
   void Update(){
    if(!Chasing||!walter||d.Phase!=ServicePhase.Playing)return;
    var w=d.Scene.Walker.transform.position;var at=walter.transform.position;
-   if(Time.time<holdUntil){var look=w-at;look.y=0;if(look.sqrMagnitude>.01f)walter.transform.rotation=Quaternion.RotateTowards(walter.transform.rotation,Quaternion.LookRotation(look),180*Time.deltaTime);Play("Idle",1);return;}
+   if(Time.time<holdUntil){var look=w-at;look.y=0;if(look.sqrMagnitude>.01f)walter.transform.rotation=Quaternion.RotateTowards(walter.transform.rotation,Quaternion.LookRotation(look),180*Time.deltaTime);if(stareLook&&Time.time<holdUntil-Stare+1.7f)d.Player.ScareLook(at+Vector3.up*1.6f,1-Mathf.Exp(-Time.deltaTime*6f));Play("Idle",1);return;}
    // away in the car: he stops and watches you go
    if(d.Player.InCar){float away=Vector3.Distance(d.Scene.Car.position,at);if(away>20f||(d.Player.Speed>3f&&away>9f)){End(true);return;}}
    float gap=new Vector2(w.x-at.x,w.z-at.z).magnitude;if(!d.Player.InCar)Closest=Mathf.Min(Closest,gap);

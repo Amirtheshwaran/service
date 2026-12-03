@@ -75,7 +75,7 @@ namespace ServiceGameV2 {
   // V29 ("players oblivious... not looking at something they are supposed to"): the first time you are near tonight's
   // paper and can see it, your eyes go to it for a moment and he says what it is - then it is yours to read or not
   public int Glances {get;private set;} public string LastGlance {get;private set;}="";public static bool GlanceInTests;bool glancing;public bool Glancing=>glancing;public Vector3 LastGlanceAt {get;private set;}
-  void Glance(){if(glancing||roomRunning||(d.IsSmoke&&!d.IsTour&&!GlanceInTests))return;if(PageOpen||Frozen||BuildingUp||FinaleRunning||d.Busy||d.PaperOpen||d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.NoteOpen>=0||(d.Timecard&&d.Timecard.Blocking)||(d.Dialogue&&d.Dialogue.Active))return;
+  void Glance(){if(glancing||roomRunning||d.Player.LookEasing||(d.IsSmoke&&!d.IsTour&&!GlanceInTests))return;if(PageOpen||Frozen||BuildingUp||FinaleRunning||d.Busy||d.PaperOpen||d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.NoteOpen>=0||(d.Timecard&&d.Timecard.Blocking)||(d.Dialogue&&d.Dialogue.Active))return;
    if(Time.frameCount%5!=0)return;FindReadables();var cam=d.Scene.View.transform;var w=d.Scene.Walker.transform.position;
    foreach(var r in readables){if(r.glanced||r.read||!r.t||r.night!=d.NightIndex)continue;var at=r.t.position;if(Vector3.Distance(at,cam.position)>3.6f)continue;
     var hp=r.t.GetComponentInParent<ServiceProperty>();if(hp&&!(ServiceLife.Indoors(hp,w)&&ServiceLife.UnderRoof(w)))continue;
@@ -94,7 +94,7 @@ namespace ServiceGameV2 {
   // V30 (Alien: Isolation - show where the threat is before it hunts): night three, the first time you are upstairs at
   // Vale's, the house goes quiet, something breathes behind the shut door, the torch stutters and your eyes are turned to
   // that door for a moment - so when the papers go down and it comes out, you know where it is and which way the stairs are
-  bool roomDone,roomRunning;public int RoomBreaths {get;private set;} public Vector3 RoomLookAt {get;private set;}
+  bool roomDone,roomRunning;public int RoomBreaths {get;private set;} public Vector3 RoomLookAt {get;private set;} public bool RoomDoorAimed {get;private set;}
   void ValeRoom(){if(roomDone||roomRunning||glancing||d.NightIndex!=2||d.ResultAt(1)!=ServiceResult.Pending)return;if(d.IsSmoke&&!d.IsTour&&!GlanceInTests)return;
    if(d.Player.InCar||d.Horror.Active||d.Horror.Caught||d.Busy||PageOpen||Frozen||(d.Timecard&&d.Timecard.Blocking)||!string.IsNullOrEmpty(d.Notice)||Time.frameCount%5!=0)return;
    var p=d.Property(1);if(!p)return;var w=d.Scene.Walker.transform.position;if(!ServiceLife.Indoors(p,w)||!ServiceLife.UnderRoof(w)||w.y<p.Door.position.y+2.4f)return;
@@ -108,7 +108,8 @@ namespace ServiceGameV2 {
    else{ServiceTorchExposure.Flicker=.3f;yield return new WaitForSeconds(.1f);ServiceTorchExposure.Flicker=1f;yield return new WaitForSeconds(.08f);ServiceTorchExposure.Flicker=.45f;yield return new WaitForSeconds(.12f);ServiceTorchExposure.Flicker=1f;}
    if(d.Horror.Active||d.Busy){roomRunning=false;if(!d.Horror.Active&&d.ResultAt(1)==ServiceResult.Pending)roomDone=false;yield break;}
    var eye=d.Scene.View.transform.position;var target=shut+Vector3.up*1.3f;var dir=target-eye;if(Physics.Raycast(eye,dir.normalized,out var hit,dir.magnitude,~((1<<8)|(1<<9)|(1<<10)),QueryTriggerInteraction.Ignore))target=hit.point;
-   RoomLookAt=target;glancing=true;d.Hold(true);float t=0;bool creak=false;while(t<1f){t+=Time.deltaTime;d.Player.ScareLook(target,1-Mathf.Exp(-Time.deltaTime*6f));if(!creak&&t>.4f){creak=true;if(d.Audio)d.Audio.HorrorAt("woodstress",target,.32f,.7f);}yield return null;}
+    {var path=new UnityEngine.AI.NavMeshPath();if(UnityEngine.AI.NavMesh.CalculatePath(d.Scene.Walker.transform.position,shut,UnityEngine.AI.NavMesh.AllAreas,path)&&path.corners.Length>=2){var c=path.corners;var door=(path.status!=UnityEngine.AI.NavMeshPathStatus.PathComplete||c.Length==2?c[c.Length-1]:c[c.Length-2])+Vector3.up*1.3f;if(Vector3.Distance(door,eye)>2f&&ServiceInteraction.Clear(eye,door,null,d.Scene.Walker.transform)){target=door;RoomDoorAimed=true;}}} /* V30 r37c */
+   RoomLookAt=target;glancing=true;d.Hold(true);float t=0;bool creak=false;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(target,ServicePlayer.EaseBlend(t,5f));if(!creak&&t>.4f){creak=true;if(d.Audio)d.Audio.HorrorAt("woodstress",target,.32f,.7f);}yield return null;}
    d.Hold(false);glancing=false;roomRunning=false;if(string.IsNullOrEmpty(d.Notice))d.Say(ServiceScript.ValeRoomBreath);}
   public bool BuildingUp {get;private set;} // V30 (input hunt): the sermon could be opened in the build-up and the watcher started under it
   public IEnumerator HarrowBuildup(ServiceProperty p){Buildups++;BuildingUp=true;if(d.Audio)d.Audio.Quiet(5.5f,.9f);var cam=d.Scene.View.transform;var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled&&Vector3.Distance(l.transform.position,p.TableApproach.position)<6f).ToList();
@@ -145,11 +146,12 @@ namespace ServiceGameV2 {
    var face=p.OpeningCentre-at;face.y=0;ent.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face:Vector3.forward));ent.SetActive(true);borrowed=ent;
    foreach(var a in ent.GetComponentsInChildren<Animator>())if(a&&a.isActiveAndEnabled){a.SetBool("Moving",false);a.speed=.6f;}
    d.Audio.HorrorAt("breath",at+Vector3.up*1.5f,.4f);if(d.Dread)d.Dread.Pulse(.6f);
-   float seen=0,t=0;var cam=d.Scene.View;while(t<2.6f&&seen<.45f){t+=Time.deltaTime;var vp=cam.WorldToViewportPoint(at+Vector3.up*1.4f);if(vp.z>0&&vp.x>.1f&&vp.x<.9f&&vp.y>.1f&&vp.y<.95f&&ServiceInteraction.Clear(cam.transform.position,at+Vector3.up*1.4f,null,d.Scene.Walker.transform))seen+=Time.deltaTime;
-    if(d.Horror.Active||d.Horror.Caught){CancelOutside();yield break;}yield return null;}
-   var torch=d.Scene.Flashlight;bool was=torch&&torch.enabled;if(torch)torch.enabled=false;yield return new WaitForSeconds(.3f);CancelOutside();if(torch)torch.enabled=was;
+    bool vheld=false;{float g=0;while(g<1.5f&&!(vheld=d.FreeToLook&&d.Player.LookableAt(at+Vector3.up*1.4f,110f,ent.transform))){g+=Time.deltaTime;if(d.Horror.Active||d.Horror.Caught){CancelOutside();yield break;}yield return null;}}if(vheld){d.Hold(true);OutsideLooks++;d.ClearNotice();float lt=0;while(lt<1.4f){lt+=Time.deltaTime;d.Player.ScareLook(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*5f));if(d.Horror.Active||d.Horror.Caught){d.Hold(false);CancelOutside();yield break;}yield return null;}} /* V30 r37 */
+   float seen=0,t=0;var cam=d.Scene.View;while(t<2.6f&&seen<.45f){t+=Time.deltaTime;if(vheld)d.Player.ScareLook(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*5f));var vp=cam.WorldToViewportPoint(at+Vector3.up*1.4f);if(vp.z>0&&vp.x>.1f&&vp.x<.9f&&vp.y>.1f&&vp.y<.95f&&ServiceInteraction.Clear(cam.transform.position,at+Vector3.up*1.4f,null,d.Scene.Walker.transform))seen+=Time.deltaTime;
+    if(d.Horror.Active||d.Horror.Caught){if(vheld)d.Hold(false);CancelOutside();yield break;}yield return null;}
+   var torch=d.Scene.Flashlight;bool was=torch&&torch.enabled;if(torch)torch.enabled=false;yield return new WaitForSeconds(.3f);CancelOutside();if(torch)torch.enabled=was;if(vheld)d.Hold(false);
    yield return new WaitForSeconds(.8f);if(seen>=.45f)d.Say(ServiceScript.ValeOutsideSeen);}
-  public bool OutsideShowing=>borrowed;
+  public bool OutsideShowing=>borrowed;public int OutsideLooks {get;private set;}
   public void CancelOutside(){if(!borrowed)return;borrowed.SetActive(false);var agent=borrowed.GetComponent<UnityEngine.AI.NavMeshAgent>();if(agent)agent.enabled=true;borrowed=null;}
   float knockedEnd=1e9f;
   IEnumerator Knocked(ServiceProperty p){knockedEnd=Time.time+4.5f;yield return new WaitForSeconds(1.6f);var o=(p.Door.position-p.InteriorBounds.center);o.y=0;o.Normalize();d.Audio.HorrorAt("doorslam",p.Door.position+o*.4f,.6f);yield return new WaitForSeconds(.5f);d.Audio.HorrorAt("taps",p.Door.position+o*.4f,.35f);d.Narrate(ServiceScript.ValeDoorShut);}
@@ -161,11 +163,11 @@ namespace ServiceGameV2 {
    if(!bellLeft){var o=w-p.Door.position;o.y=0;if(!ServiceLife.Indoors(p,w)&&o.magnitude>6f)bellLeft=true;return;}
    if(!(ServiceLife.Indoors(p,w)&&ServiceLife.UnderRoof(w))||Vector3.Dot(w-p.OpeningCentre,p.Inward)<1.5f)return;
    bellKept=true;BellReturns++;d.Horror.DisarmReturnAmbush();StartCoroutine(BellKeeps(p));}
-  IEnumerator BellKeeps(ServiceProperty p){gloomTarget=.3f;d.Audio.HorrorAt("lightsout",d.Scene.View.transform.position,.35f);d.Say(ServiceScript.BellCameBack);
+  IEnumerator BellKeeps(ServiceProperty p){gloomTarget=.3f;d.Audio.HorrorAt("lightsout",d.Scene.View.transform.position,.35f);
    var top=d.Books&&d.Books.StairKnown?d.Books.StairTop:p.EntitySpawn.position;d.Audio.HorrorAt("floorstep",top+Vector3.up,.5f,.8f);yield return new WaitForSeconds(1.1f);
    if(d.Horror.Active||d.Horror.Caught||d.Phase!=ServicePhase.Playing){gloomTarget=0;yield break;}
    var spawn=UnityEngine.AI.NavMesh.SamplePosition(top,out var h,1.5f,UnityEngine.AI.NavMesh.AllAreas)?h.position:p.EntitySpawn.position;d.Horror.BeginAt(4,spawn,true);
-   yield return new WaitForSeconds(4f);gloomTarget=0;}
+   yield return new WaitForSeconds(.6f);if(!d.Horror.Caught&&d.Phase==ServicePhase.Playing)d.Say(ServiceScript.BellCameBack);yield return new WaitForSeconds(3.4f);gloomTarget=0;}
   // ---- Bell's, night two: it stands on the landing; you cannot move; then the book
   public bool Freezing=>Frozen;
   public void BellFreeze(ServiceProperty p){if(freezeDone)return;freezeDone=true;StartCoroutine(Freeze(p));}

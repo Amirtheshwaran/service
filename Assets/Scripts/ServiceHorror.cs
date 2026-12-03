@@ -7,6 +7,7 @@ namespace ServiceGameV2 {
   public PursuitPhase Phase {get;private set;}
   public bool Active=>Phase==PursuitPhase.Reveal||Phase==PursuitPhase.Chase;
   public bool Caught=>Phase==PursuitPhase.Caught||Phase==PursuitPhase.Attack;
+  bool revealKeyed;public static float RevealKey=14f,LingerKey=42f;public static Color RevealTint=new Color(1f,.62f,.34f);public int LingerLooks {get;private set;} /* V30 r37 */
   public bool ForcedLook=>(returnEncounter||seenReveal)&&Phase==PursuitPhase.Reveal&&Elapsed<1.4f&&!d.Player.InCar; // V26: not from the driver's seat (start the car)
   public int ReturnAmbushes {get;private set;}
   public float SpawnPathDistance {get;private set;}
@@ -49,7 +50,7 @@ namespace ServiceGameV2 {
   public float GazeSeconds=>gazeSeconds;
   void LateUpdate(){if(Agent&&animators!=null)foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){if(lunging){a.SetBool("Moving",true);a.speed=1.9f;continue;}a.SetBool("Moving",(lingerMove||Phase==PursuitPhase.Chase&&p.Encounter==EncounterKind.Pursuit)&&Agent.velocity.sqrMagnitude>.08f);a.speed=Phase==PursuitPhase.Chase||lingerMove?Mathf.Clamp(Agent.velocity.magnitude/(p.CreatureVariant==3?4.8f:2.2f),.8f,p.CreatureVariant==3?1.4f:2.1f):1;}}
   public void Initialize(ServiceDirector director){d=director;nav=NavMesh.AddNavMeshData(d.Scene.Navigation);Agent=d.Scene.Entity.GetComponent<NavMeshAgent>();animators=d.Scene.Entity.GetComponentsInChildren<Animator>(true);ResetEncounter();}
-  public void ResetEncounter(){Lingering=LingerStanding=lingerMove=false;if(backlight){backlight.enabled=false;backlight.intensity=0;}bellShut=false;QuietFrontDoor=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=fromShutRoom=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
+  public void ResetEncounter(){if(revealKeyed&&d&&d.Omens)d.Omens.KeyOff();revealKeyed=false;Lingering=LingerStanding=lingerMove=false;if(backlight){backlight.enabled=false;backlight.intensity=0;}bellShut=false;QuietFrontDoor=false;lunging=false;strikeAt=0;scared=false;if(d&&d.Scare)d.Scare.Finish(false);Phase=PursuitPhase.Dormant;Elapsed=LookAwaySeconds=movingFor=0;stillAnchored=false;ignitionEscape=false;armedReturn=returnEncounter=seenReveal=stairStalk=fromShutRoom=false;System.Array.Clear(approach,0,6);System.Array.Clear(cue,0,6);if(Agent&&Agent.isOnNavMesh)Agent.ResetPath();d.Scene.Entity.SetActive(false);d.Audio.Pursuit(false);foreach(var h in d.Scene.Properties){if(h.WindowLight)h.WindowLight.enabled=h.Index<2||d.NightIndex==0;if(h.EncounterLights!=null)foreach(var l in h.EncounterLights)if(l)l.enabled=true;}}
   static void DriveProgress(ServiceProperty p,Vector3 at,out float fromDoor,out float lateral){
    var r=p.ApproachRoute;fromDoor=0;lateral=float.MaxValue;if(r==null||r.Length<2){var o=at-p.Door.position;o.y=0;fromDoor=o.magnitude;lateral=0;return;}
    float total=0;for(int i=1;i<r.Length;i++)total+=Vector3.Distance(r[i-1],r[i]);
@@ -124,7 +125,7 @@ namespace ServiceGameV2 {
    d.Player.ScareLook(CaptureFocus(),1-Mathf.Exp(-Time.deltaTime*15));
     if(Elapsed>=strikeAt+1.25f){Phase=PursuitPhase.Caught;Elapsed=0;}return;
    }
-   if(ForcedLook)d.Player.GlanceAt(Agent.transform.position+Vector3.up*1.2f,Elapsed>=1.05f);
+   if(ForcedLook){d.Player.ScareLook(Agent.transform.position+Vector3.up*1.5f,ServicePlayer.EaseBlend(Elapsed,7f));if(d.Omens)d.Omens.KeyOn(Agent.transform.position,RevealKey,d.Scene.View.transform.position,2.4f,RevealTint);revealKeyed=true;}else if(revealKeyed){revealKeyed=false;if(d.Omens)d.Omens.KeyFade(.9f);} /* V30 r37 */
    if(Caught){if(Elapsed>3.4f){Captures++;int index=p.Index;if(index==4&&d.NightIndex==1&&d.Scenes)d.Scenes.BellCaught();if(index==1&&d.NightIndex<2&&d.Scenes)d.Scenes.ValeCaught();var others=OtherLights(p);ResetEncounter();foreach(var (l,on) in others)if(l)l.enabled=on;d.RetryProperty(index);d.Player.RestoreApproach(p.Gate.position,p.Gate.eulerAngles.y);d.Say(d.IsFriendly(index)?ServiceScript.RetryAtGateServed:ServiceScript.RetryAtGate);if(d.Timecard)d.Timecard.Rewound();}return;}
    if(p.Encounter==EncounterKind.LookAway){
     if(Elapsed<1){lastWalker=d.Scene.Walker.transform.position;return;}Phase=PursuitPhase.Chase;
@@ -207,11 +208,11 @@ namespace ServiceGameV2 {
    if(Phase==PursuitPhase.Escaped&&e.activeSelf){if(Agent&&Agent.enabled&&Agent.isOnNavMesh){Agent.isStopped=true;Agent.ResetPath();Agent.velocity=Vector3.zero;}
     if(animators!=null)foreach(var a in animators)if(a&&a.gameObject.activeInHierarchy){a.SetBool("Moving",false);a.speed=1f;if(a.HasState(0,Animator.StringToHash("Watching")))a.CrossFadeInFixedTime("Watching",.3f,0);}
     LingerStanding=true;}
-   prev=-1f;bool covered=false,far=false;
-   while(t<14f&&Phase==PursuitPhase.Escaped&&d.Player.InCar&&e.activeSelf){t+=Time.deltaTime;var to=car.position-e.transform.position;to.y=0;gap=to.magnitude;
+   prev=-1f;bool covered=false,far=false;var lk=e.transform.position-car.position;lk.y=0;bool lingerKeyed=false;bool lingerLook=!(d.IsSmoke&&!d.IsTour)&&LingerStanding&&d.Player.InCar&&lk.magnitude<30f&&Vector3.Angle(Vector3.ProjectOnPlane(car.forward,Vector3.up),lk)<80f;if(lingerLook)LingerLooks++; /* V30 r37 */
+   while(t<14f&&Phase==PursuitPhase.Escaped&&d.Player.InCar&&e.activeSelf){t+=Time.deltaTime;if(lingerLook&&t<1.8f){d.Player.ScareLook(e.transform.position+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*5f));if(d.Omens)d.Omens.KeyOn(e.transform.position,LingerKey,d.Scene.View.transform.position,0f,RevealTint);lingerKeyed=true;}else if(lingerKeyed){lingerKeyed=false;if(d.Omens)d.Omens.KeyFade(1.2f);}var to=car.position-e.transform.position;to.y=0;gap=to.magnitude;
     if(to.sqrMagnitude>.01f)e.transform.rotation=Quaternion.RotateTowards(e.transform.rotation,Quaternion.LookRotation(to),90f*Time.deltaTime);
     if(gap>32f){far=true;break;}if(gap<5.5f&&d.Player.Speed>.15f&&prev>0f&&gap<prev-.0005f){if(d.Vehicle)d.Vehicle.Brownout(.4f);covered=true;yield return new WaitForSeconds(.21f);break;}prev=gap;yield return null;}
-   if(!covered&&!far&&Phase==PursuitPhase.Escaped&&e&&e.activeSelf&&d.Player.InCar&&d.Vehicle){d.Vehicle.Brownout(.4f);yield return new WaitForSeconds(.21f);}
+   if(lingerKeyed&&d.Omens)d.Omens.KeyOff();if(!covered&&!far&&Phase==PursuitPhase.Escaped&&e&&e.activeSelf&&d.Player.InCar&&d.Vehicle){d.Vehicle.Brownout(.4f);yield return new WaitForSeconds(.21f);}
    lingerMove=false;LingerStanding=false;if(Phase==PursuitPhase.Escaped&&e)e.SetActive(false);Lingering=false;}
   Vector3 CaptureFocus(){foreach(var animator in animators)if(animator&&animator.gameObject.activeInHierarchy)foreach(var bone in animator.GetComponentsInChildren<Transform>()){var name=bone.name.ToLowerInvariant();if(name=="head"||name.EndsWith(":head")||name.EndsWith("_head"))return bone.position;}return Agent.transform.position+Vector3.up*1.75f;}
   public void Catch(){if(!Active)return;Phase=PursuitPhase.Attack;Elapsed=0;impactPlayed=false;scared=false;Agent.isStopped=true;Agent.ResetPath();

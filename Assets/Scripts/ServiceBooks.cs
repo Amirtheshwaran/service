@@ -111,10 +111,13 @@ namespace ServiceGameV2 {
    // a nudge out and a tip forward (positive turn about the row's right axis brings the top of the spine forward)
    rb.linearVelocity=fw*.55f;rb.angularVelocity=Vector3.Cross(Vector3.up,fw)*3.5f+Random.insideUnitSphere*.8f;
    StartCoroutine(Land(b,rb,0));}
+  public int BookLooks {get;private set;}
+  IEnumerator LookAtBook(Transform b){d.Hold(true);BookLooks++;float t=0;while(t<1.1f&&b&&d.Phase==ServicePhase.Playing&&!d.Horror.Active){t+=Time.deltaTime;d.Player.ScareLook(b.position+Vector3.up*.1f,1-Mathf.Exp(-Time.deltaTime*6f));yield return null;}d.Hold(false);}
   IEnumerator Land(Transform b,Rigidbody rb,float delay){
    float t=0;float top=b.position.y;yield return new WaitForSeconds(.12f+delay);
    while(t<1.6f&&rb&&!(rb.linearVelocity.y>-.4f&&b.position.y<top-.3f)){t+=Time.deltaTime;yield return null;}
-   if(b){d.Audio.HorrorAt("bookfall",b.position,.7f);LastLanding=b.position;if(b==LastBook){var o=b.position-lastRowAt;o.y=0;LastOut=Vector3.Dot(o,lastFw);}}
+   if(b&&d.FreeToLook&&Vector3.Distance(b.position,d.Scene.View.transform.position)<9f&&d.Player.LookableAt(b.position+Vector3.up*.1f,120f,b))StartCoroutine(LookAtBook(b)); /* V30 r37 */
+    if(b){d.Audio.HorrorAt("bookfall",b.position,.7f);LastLanding=b.position;if(b==LastBook){var o=b.position-lastRowAt;o.y=0;LastOut=Vector3.Dot(o,lastFw);}}
    if(!saidTonight){saidTonight=true;yield return new WaitForSeconds(.9f);{float w=0;while(w<10f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;yield return null;}} /* V29 (frame review): not over the line already up */if(!d.Horror.Active&&!(d.Dialogue&&d.Dialogue.Active)&&string.IsNullOrEmpty(d.Notice))d.Say(ServiceScript.BookFell);}
    yield return new WaitForSeconds(2.5f);if(rb){rb.isKinematic=true;}
   }

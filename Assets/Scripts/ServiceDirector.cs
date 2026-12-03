@@ -395,7 +395,7 @@ namespace ServiceGameV2
                     if (p.WindowLight != null) p.WindowLight.enabled = !p.WindowLight.enabled;
                     changed[i] = true;
                     EnvironmentChanges++;
-                    if (!lightsLine && distance < 26 && string.IsNullOrEmpty(Notice)) { lightsLine = true; var lamp = p.WindowLight != null ? p.WindowLight : p.PorchLight; Say(lamp.enabled ? ServiceScript.LightsChanged : ServiceScript.LightsOut); StartCoroutine(LookAtLight(lamp.transform.position)); } /* V30 */
+                    if (!lightsLine && distance < 26 && string.IsNullOrEmpty(Notice)) { lightsLine = true; var lamp = p.WindowLight != null ? p.WindowLight : p.PorchLight; Say(lamp.enabled ? ServiceScript.LightsChanged : ServiceScript.LightsOut); StartCoroutine(LookAtLight(lamp.transform.position, p)); } /* V30 */
                 }
             }
         }
@@ -609,9 +609,11 @@ namespace ServiceGameV2
         public void RequestEarlyFinish() { if (Phase == ServicePhase.Playing) { EndedEarly = true; PaperOpen = false; Say(ServiceScript.RouteClosedEarly); SetCursor(); } }
         // V30: a light changed in a house you are walking up to - your eyes go to it a moment (not in the car, not mid-scene)
         bool lookingAtLight; public int LightLooks {get;private set;}
-        bool LookBlocked => Player.InCar || Horror.Active || Horror.Caught || (Dialogue && Dialogue.Active) || (Walter && Walter.Chasing) || (Scenes && (Scenes.FinaleRunning || Scenes.Frozen || Scenes.PageOpen)) || NoteOpen >= 0 || PaperOpen || (Timecard && Timecard.Blocking);
-        IEnumerator LookAtLight(Vector3 at) { if ((IsSmoke && !IsTour) || Busy || LookBlocked) yield break; LightLooks++; Hold(true); lookingAtLight = true; float t = 0;
-            while (t < 1.3f && Phase == ServicePhase.Playing && !(Horror.Active || (Walter && Walter.Chasing) || (Scenes && Scenes.FinaleRunning))) { t += Time.deltaTime; Player.ScareLook(at, 1 - Mathf.Exp(-Time.deltaTime * 5f)); yield return null; } lookingAtLight = false; Hold(false); }
+        public bool FreeToLook => !(IsSmoke && !IsTour) && !Busy && !LookBlocked; /* V30 r37: on foot, nothing else holding the view */
+         bool LookBlocked => Player.InCar || Horror.Active || Horror.Caught || (Dialogue && Dialogue.Active) || (Walter && Walter.Chasing) || (Scenes && (Scenes.FinaleRunning || Scenes.Frozen || Scenes.PageOpen)) || NoteOpen >= 0 || PaperOpen || (Timecard && Timecard.Blocking);
+        Vector3? LampAim(Vector3 at, ServiceProperty house) { var v = Scene.View.transform.position; var dir = at - v; float best = float.MaxValue; RaycastHit first = default; bool any = false; foreach (var h in Physics.RaycastAll(v, dir.normalized, dir.magnitude, ~((1 << 8) | (1 << 9) | (1 << 10)), QueryTriggerInteraction.Ignore)) { if (h.transform.IsChildOf(Scene.Walker.transform)) continue; if (h.distance < best) { best = h.distance; first = h; any = true; } } if (!any) return at; if (!house) return null; var b = house.InteriorBounds; b.Expand(3f); if (first.transform.IsChildOf(house.transform) || b.Contains(first.point)) return first.point + (v - first.point).normalized * .05f; return null; } /* V30 r37b: the lamp is indoors - its house front must be in sight, not another house */
+         IEnumerator LookAtLight(Vector3 at, ServiceProperty house = null) { var aim = LampAim(at, house); if ((IsSmoke && !IsTour) || Busy || LookBlocked || aim == null) yield break; at = aim.Value; LightLooks++; Hold(true); lookingAtLight = true; float t = 0, on = 0;
+            while (t < 4f && on < 1.8f && Phase == ServicePhase.Playing && !(Horror.Active || (Walter && Walter.Chasing) || (Scenes && Scenes.FinaleRunning))) { t += Time.deltaTime; Player.ScareLook(at, ServicePlayer.EaseBlend(t, 3f), 26f, 5f); if (Player.OnTarget(at, 5f)) on += Time.deltaTime; yield return null; } lookingAtLight = false; Hold(false); }
         IEnumerator Later(float seconds, string line) { yield return new WaitForSeconds(seconds); if (Phase == ServicePhase.Playing && !Horror.Active) Say(line); }
         // V29 (review): Route 9's second line waits for June (and any line up) instead of cutting her name off; dropped if never clear
         IEnumerator LaterWhenClear(float seconds, string line) { yield return new WaitForSeconds(seconds); float w = 0; while (w < 15f && (Busy || (Blink && Blink.Running) || !string.IsNullOrEmpty(Notice))) { w += Time.deltaTime; yield return null; }
