@@ -39,7 +39,8 @@ namespace ServiceGameV2 {
    yield return new WaitForSeconds(closedFor);yield return Lids(0,.16f);if(show&&d.Dread)d.Dread.Pulse(.5f);}
   public static bool QuietInTests; // the base regression walk to each table keeps her away; her own tests do not set it
   public bool HasFigure=>figure;
-  public void ResetForShift(){StopAllCoroutines();running=Focusing=false;closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;route9Done=route9SpotSet=false;if(figure)figure.SetActive(false);}
+  public static float RoadKey=40f; /* V30 r35: Sofia is darker than the pale runner (22) */
+  public void ResetForShift(){StopAllCoroutines();running=Focusing=false;if(d&&d.Omens)d.Omens.KeyOff();closed=0;Apply();System.Array.Clear(done,0,3);bellSpotSet=false;route9Done=route9SpotSet=false;if(figure)figure.SetActive(false);}
   void Pose(float at,float speed){if(figureAnim&&figureAnim.runtimeAnimatorController){figureAnim.Play(0,0,at);figureAnim.Update(0);figureAnim.speed=speed;}
    /* V30 (r34, glitchy models): the Sophia FBX is a Legacy rig, so her controller state has no motion and the Animator calls above do nothing. The legacy idle is what poses her: loop it, never cull it, hold the pose and sample it at once, so a stale or bind (T) pose is never drawn */
    if(leg&&leg.clip){var st=leg[leg.clip.name];if(st!=null){leg.cullingType=AnimationCullingType.AlwaysAnimate;st.wrapMode=WrapMode.Loop;leg.Play(leg.clip.name);st.normalizedTime=at;st.speed=speed;leg.Sample();}}}
@@ -68,7 +69,7 @@ namespace ServiceGameV2 {
    // night three, Route 9: at the roadside in the headlights
    if(!done[2]&&d.NightIndex==2&&d.Player.InCar&&d.Scene.LateRoad&&d.Scene.LateRoad.activeInHierarchy&&d.Scene.LateRoute!=null&&d.Scene.LateRoute.Length>5){
     var spot=RoadSpot();if(Seen(spot,12f,34f,false)){ // V29 (frame review): at up to 60 m she was a speck in the lights // from the road, the verge grass can hide her legs: her head and shoulders in the lights are enough
-     done[2]=true;StartCoroutine(Show(2,spot,1.7f,ServiceScript.ApparitionRoad));}}
+     done[2]=true;StartCoroutine(Show(2,spot,2.8f,ServiceScript.ApparitionRoad));}}
   }
   public Vector3 RoadSpot(){var a=d.Scene.LateRoute[4].position;var b=d.Scene.LateRoute[5].position;var f=b-a;f.y=0;f.Normalize();var spot=a+Vector3.Cross(Vector3.up,f)*3.6f;
    if(UnityEngine.AI.NavMesh.SamplePosition(spot,out var s,2f,UnityEngine.AI.NavMesh.AllAreas))spot=s.position;else{var tr=Terrain.activeTerrain;if(tr)spot.y=tr.SampleHeight(spot)+tr.transform.position.y;}return spot;}
@@ -100,10 +101,10 @@ namespace ServiceGameV2 {
    Blinks++;yield return Lids(1,.08f); /* V30 (r34, glitchy models): June no longer pops in with your eyes open - the swap is behind a blink, as at every other sighting */
    var face=d.Scene.View.transform.position-at;face.y=0;figure.transform.SetPositionAndRotation(at,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));figure.SetActive(true);
    Pose(.3f,.05f);yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);
-   d.Hold(true);var head=at+Vector3.up*1.45f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
-   {float w=0;while(w<1.5f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}} // V29 (review): a moment for the line already up
+   d.Hold(true);var head=at+Vector3.up*1.45f;FocusPoint=head;Focusing=true;float t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   {float w=0;while(w<1.5f&&!string.IsNullOrEmpty(d.Notice)){w+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}} // V29 (review): a moment for the line already up
    if(d.Dread)d.Dread.Pulse(.5f);d.Say(ServiceScript.Route9June);if(d.Story)d.Story.Unlock("face");
-   t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.FocusOn(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
+   t=0;while(t<1.7f){t+=Time.deltaTime;d.Player.ScareLook(head,1-Mathf.Exp(-Time.deltaTime*5f));yield return null;}
    Focusing=false;Blinks++;yield return Lids(1,.08f);figure.SetActive(false);yield return new WaitForSeconds(.15f);yield return Lids(0,.2f);if(!(d.Scenes&&d.Scenes.FinaleRunning))d.Hold(false);running=false;}
   IEnumerator Show(int which,Vector3 at,float hold,string line){running=true;Shows++;LastSpot=which;if(d.Audio)d.Audio.Quiet(hold+2.5f,.8f);
    if(which!=2){d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.32f,1.08f);yield return new WaitForSeconds(.32f);d.Audio.HorrorAt("taps",at+Vector3.up*1.1f,.28f,1.12f);Taps++;yield return new WaitForSeconds(.5f);}
@@ -113,10 +114,10 @@ namespace ServiceGameV2 {
    // held in her idle, barely breathing - a person standing where no one should be
    Pose(Random.Range(.2f,.6f),.06f);
    yield return new WaitForSeconds(.1f);yield return Lids(0,.18f);if(d.Dread)d.Dread.Pulse(.45f);if(which==0)d.Narrate(ServiceScript.ApparitionWhisper);
-   if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;} // V29: from the car your eyes go to her (the road vision)
-   float t=0;while(t<hold){t+=Time.deltaTime;if(which==2)d.Player.FocusOn(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f));var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
+   if(which==2){FocusPoint=at+Vector3.up*1.4f;Focusing=true;if(d.Omens)d.Omens.KeyOn(at,RoadKey);} /* V30 r35: lit where the car stopped short of her */ // V29: from the car your eyes go to her (the road vision)
+   float t=0;while(t<hold){t+=Time.deltaTime;if(which==2)d.Player.ScareLook(at+Vector3.up*1.4f,1-Mathf.Exp(-Time.deltaTime*4f),18f);var dd=d.Scene.View.transform.position-at;dd.y=0;if(dd.magnitude<2.6f)break;
     if(dd.sqrMagnitude>.01f)figure.transform.rotation=Quaternion.RotateTowards(figure.transform.rotation,Quaternion.LookRotation(dd.normalized),40*Time.deltaTime);yield return null;}
-   if(which==2)Focusing=false;
+   if(which==2){Focusing=false;if(d.Omens)d.Omens.KeyOff();}
    // V27 ("the girl that appears is more funny than scary"; "she suddenly comes"): on foot she is nearer at each blink,
    // and then she is in your face - the jumpscare - and gone
    if(which!=2&&d.Scare){var cam=d.Scene.View.transform;var feet=d.Scene.Walker.transform.position;var near=Vector3.Lerp(at,feet,.55f);

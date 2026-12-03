@@ -82,7 +82,7 @@ namespace ServiceGameV2
             return clip;
         }
         AudioClip Pick(string name){
-            if(!pools.TryGetValue(name,out var pool)){pool=Resources.LoadAll<AudioClip>("Audio/V29/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V27/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V23/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V21/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V15/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V13/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V12/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V9/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V5/"+name);pools[name]=pool;}
+            if(!pools.TryGetValue(name,out var pool)){float lt0=Time.realtimeSinceStartup;pool=Resources.LoadAll<AudioClip>("Audio/V35/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V29/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V27/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V23/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V21/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V15/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V13/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V12/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V9/"+name);if(pool.Length==0)pool=Resources.LoadAll<AudioClip>("Audio/V5/"+name);pools[name]=pool;Loads++;LastLoad=name+" "+((Time.realtimeSinceStartup-lt0)*1000f).ToString("F0")+" ms at "+Time.realtimeSinceStartup.ToString("F0")+" s";}
             if(pool.Length==0)return Clip(name);
             int last=previous.TryGetValue(name,out var n)?n:-1;int index=Random.Range(0,pool.Length);if(pool.Length>1&&index==last)index=(index+1)%pool.Length;previous[name]=index;return pool[index];
         }
@@ -166,6 +166,9 @@ namespace ServiceGameV2
         public int CollisionsPlayed {get;private set;}
         public int CompletionCues {get;private set;}
         public void SyncVehicleAudio(){if(engine)engine.mute=d.Phase!=ServicePhase.Playing||d.PaperOpen;if(cabin)cabin.mute=d.PaperOpen;}
+        public static string LastLoad="none";public static int Loads; /* V30 r36: for the chaos hitch report */
+        public int Screeches {get;private set;} /* V30 r35: the tyres when the car stops dead for a scare (CC0 recordings, ASSET-CREDITS) */
+        public void Screech(Vector3 at,float speed){float k=Mathf.InverseLerp(3f,14f,speed);HorrorAt("screech",at,Mathf.Lerp(.55f,1f,k),Random.Range(.96f,1.04f));HorrorAt("skid",at,Mathf.Lerp(.25f,.55f,k));Screeches++;}
         public void CollisionAt(Vector3 position,float speed){At("collision",position,Mathf.Lerp(.38f,.95f,Mathf.Clamp01(speed/14)));CollisionsPlayed++;} // V27: a hit you hear
         public void DeliveryComplete(){var clip=Pick("complete");if(clip){cabin.PlayOneShot(clip,.28f);CompletionCues++;}}
         public void Engine(bool on) { if (on && engine.clip != null) engine.Play(); else { engine.Stop(); if (ignition) ignition.Stop(); } }

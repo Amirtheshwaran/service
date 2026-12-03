@@ -9,7 +9,7 @@ namespace ServiceGameV2 {
   // V21: -tourAudio records in real time with the game's own sound (ServiceAudioTap), muxed into each section's MP4.
   bool realtime;ServiceAudioTap tap;float recStart;string recName;
   readonly List<string> log=new List<string>();
-  public void Run(ServiceDirector director){d=director;dir=Environment.GetEnvironmentVariable("SERVICE_CAPTURE_DIR");ffmpegPath=Environment.GetEnvironmentVariable("SERVICE_FFMPEG");Directory.CreateDirectory(dir);
+  public void Run(ServiceDirector director){d=director;ServicePlayer.ScareNote=Note;dir=Environment.GetEnvironmentVariable("SERVICE_CAPTURE_DIR");ffmpegPath=Environment.GetEnvironmentVariable("SERVICE_FFMPEG");Directory.CreateDirectory(dir);
    var a=Environment.GetCommandLineArgs().FirstOrDefault(x=>x.StartsWith("-tourOnly="));only=a==null?null:a.Substring(10);
    realtime=ServiceAudio.TourAudio;if(realtime){var listener=FindAnyObjectByType<AudioListener>();if(listener)tap=listener.gameObject.AddComponent<ServiceAudioTap>();}else Time.captureFramerate=24;
    StartCoroutine(Capture());StartCoroutine(Guard());}

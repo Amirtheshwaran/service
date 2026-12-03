@@ -12,7 +12,7 @@ namespace ServiceGameV2 {
   void OnEnable(){primed=false;}
   void LateUpdate(){
    if(Pivots==null||!d||!d.Scene||!d.Scene.Car)return;
-   {bool glance=d.Player&&d.Player.InCar&&d.Player.FovPull>1f;if(glance!=hidden){hidden=glance;if(parts==null)parts=GetComponentsInChildren<Renderer>(true);foreach(var r in parts)if(r)r.enabled=!glance;}}
+   {bool glance=d.Player&&d.Player.InCar&&(d.Player.FovPull>1f||d.Player.Zooming);if(glance!=hidden){hidden=glance;if(parts==null)parts=GetComponentsInChildren<Renderer>(true);foreach(var r in parts)if(r)r.enabled=!glance;}}
    float dt=Time.deltaTime;if(dt<=0)return;var car=d.Scene.Car;
    // re-primed after the cabin was hidden or the car was moved without driving (a teleport would read as a huge jolt)
    var v=(car.position-lastPos)/dt;if(!primed||v.sqrMagnitude>60*60){lastPos=car.position;lastVel=Vector3.zero;primed=true;return;}

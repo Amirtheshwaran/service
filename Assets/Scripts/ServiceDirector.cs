@@ -611,7 +611,7 @@ namespace ServiceGameV2
         bool lookingAtLight; public int LightLooks {get;private set;}
         bool LookBlocked => Player.InCar || Horror.Active || Horror.Caught || (Dialogue && Dialogue.Active) || (Walter && Walter.Chasing) || (Scenes && (Scenes.FinaleRunning || Scenes.Frozen || Scenes.PageOpen)) || NoteOpen >= 0 || PaperOpen || (Timecard && Timecard.Blocking);
         IEnumerator LookAtLight(Vector3 at) { if ((IsSmoke && !IsTour) || Busy || LookBlocked) yield break; LightLooks++; Hold(true); lookingAtLight = true; float t = 0;
-            while (t < 1.3f && Phase == ServicePhase.Playing && !(Horror.Active || (Walter && Walter.Chasing) || (Scenes && Scenes.FinaleRunning))) { t += Time.deltaTime; Player.FocusOn(at, 1 - Mathf.Exp(-Time.deltaTime * 5f)); yield return null; } lookingAtLight = false; Hold(false); }
+            while (t < 1.3f && Phase == ServicePhase.Playing && !(Horror.Active || (Walter && Walter.Chasing) || (Scenes && Scenes.FinaleRunning))) { t += Time.deltaTime; Player.ScareLook(at, 1 - Mathf.Exp(-Time.deltaTime * 5f)); yield return null; } lookingAtLight = false; Hold(false); }
         IEnumerator Later(float seconds, string line) { yield return new WaitForSeconds(seconds); if (Phase == ServicePhase.Playing && !Horror.Active) Say(line); }
         // V29 (review): Route 9's second line waits for June (and any line up) instead of cutting her name off; dropped if never clear
         IEnumerator LaterWhenClear(float seconds, string line) { yield return new WaitForSeconds(seconds); float w = 0; while (w < 15f && (Busy || (Blink && Blink.Running) || !string.IsNullOrEmpty(Notice))) { w += Time.deltaTime; yield return null; }

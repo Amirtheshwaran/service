@@ -47,7 +47,7 @@ namespace ServiceGameV2 {
   public bool Focusing {get;private set;} public int Watches {get;private set;}
   System.Collections.IEnumerator Watched(){if(!walter||(d.IsSmoke&&!d.IsTour)||!d.Player.InCar)yield break;var seat=d.Scene.DriverSeat;var head=walter.transform.position+Vector3.up*1.6f;
    var local=seat?seat.InverseTransformDirection(head-d.Scene.View.transform.position):Vector3.forward;if(Mathf.Abs(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg)>95f)yield break;
-   Watches++;Focusing=true;float t=0;while(t<1.6f&&d.Player.InCar){t+=Time.deltaTime;d.Player.FocusOn(walter.transform.position+Vector3.up*1.6f,1-Mathf.Exp(-Time.deltaTime*4f));yield return null;}Focusing=false;}
+   Watches++;Focusing=true;float t=0;while(t<1.6f&&d.Player.InCar){t+=Time.deltaTime;d.Player.ScareLook(walter.transform.position+Vector3.up*1.6f,1-Mathf.Exp(-Time.deltaTime*4f));yield return null;}Focusing=false;}
   void End(bool escaped){Chasing=false;Escaped=escaped;d.Audio.Pursuit(false);if(walter)Play("Idle",1);if(escaped){d.Say(ServiceScript.WalterEscaped);StartCoroutine(Watched());if(d.Story)d.Story.Survived(0);}}
  }
 }

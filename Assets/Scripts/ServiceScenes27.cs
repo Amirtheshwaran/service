@@ -108,7 +108,7 @@ namespace ServiceGameV2 {
    else{ServiceTorchExposure.Flicker=.3f;yield return new WaitForSeconds(.1f);ServiceTorchExposure.Flicker=1f;yield return new WaitForSeconds(.08f);ServiceTorchExposure.Flicker=.45f;yield return new WaitForSeconds(.12f);ServiceTorchExposure.Flicker=1f;}
    if(d.Horror.Active||d.Busy){roomRunning=false;if(!d.Horror.Active&&d.ResultAt(1)==ServiceResult.Pending)roomDone=false;yield break;}
    var eye=d.Scene.View.transform.position;var target=shut+Vector3.up*1.3f;var dir=target-eye;if(Physics.Raycast(eye,dir.normalized,out var hit,dir.magnitude,~((1<<8)|(1<<9)|(1<<10)),QueryTriggerInteraction.Ignore))target=hit.point;
-   RoomLookAt=target;glancing=true;d.Hold(true);float t=0;bool creak=false;while(t<1f){t+=Time.deltaTime;d.Player.FocusOn(target,1-Mathf.Exp(-Time.deltaTime*6f));if(!creak&&t>.4f){creak=true;if(d.Audio)d.Audio.HorrorAt("woodstress",target,.32f,.7f);}yield return null;}
+   RoomLookAt=target;glancing=true;d.Hold(true);float t=0;bool creak=false;while(t<1f){t+=Time.deltaTime;d.Player.ScareLook(target,1-Mathf.Exp(-Time.deltaTime*6f));if(!creak&&t>.4f){creak=true;if(d.Audio)d.Audio.HorrorAt("woodstress",target,.32f,.7f);}yield return null;}
    d.Hold(false);glancing=false;roomRunning=false;if(string.IsNullOrEmpty(d.Notice))d.Say(ServiceScript.ValeRoomBreath);}
   public bool BuildingUp {get;private set;} // V30 (input hunt): the sermon could be opened in the build-up and the watcher started under it
   public IEnumerator HarrowBuildup(ServiceProperty p){Buildups++;BuildingUp=true;if(d.Audio)d.Audio.Quiet(5.5f,.9f);var cam=d.Scene.View.transform;var lamps=p.GetComponentsInChildren<Light>().Where(l=>l.enabled&&Vector3.Distance(l.transform.position,p.TableApproach.position)<6f).ToList();
@@ -178,7 +178,7 @@ namespace ServiceGameV2 {
    var top=d.Books.StairTop;var face=cam.position-top;face.y=0;e.transform.SetPositionAndRotation(top,Quaternion.LookRotation(face.sqrMagnitude>.01f?face.normalized:Vector3.forward));e.SetActive(true);
    foreach(var a in e.GetComponentsInChildren<Animator>())if(a.gameObject.activeInHierarchy){a.SetBool("Moving",false);a.speed=.6f;}
    if(torch){torch.enabled=true;}d.Audio.HorrorAt("breath",top+Vector3.up*1.5f,.55f,.8f);if(d.Dread)d.Dread.Pulse(.9f);gloomTarget=.42f;ServiceJumpscare.Glitch=.35f;
-   float t=0;bool said=false;while(t<4.6f){t+=Time.deltaTime;d.Player.FocusOn(top+Vector3.up*1.45f,1-Mathf.Exp(-Time.deltaTime*3f));if(!said&&t>1f){said=true;d.Say(ServiceScript.BellFreeze);}
+   float t=0;bool said=false;while(t<4.6f){t+=Time.deltaTime;d.Player.ScareLook(top+Vector3.up*1.45f,1-Mathf.Exp(-Time.deltaTime*3f));if(!said&&t>1f){said=true;d.Say(ServiceScript.BellFreeze);}
     ServiceTorchExposure.Flicker=Random.value<.08f?.15f:1f;yield return null;}ServiceTorchExposure.Flicker=1f;
    // it goes: the torch stutters out, and when it comes back the landing is empty
    if(torch)torch.enabled=false;d.Audio.HorrorAt("floorstep",top+Vector3.up*2.4f,.4f,.8f);yield return new WaitForSeconds(.45f);e.SetActive(false);if(agent)agent.enabled=true;

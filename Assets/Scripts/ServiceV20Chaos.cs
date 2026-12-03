@@ -41,8 +41,9 @@ namespace ServiceGameV2 {
   IEnumerator Real(float s){float t=Time.realtimeSinceStartup+s;while(Time.realtimeSinceStartup<t){Push();yield return null;}}
   // ---------- invariants, every frame
   float offroadFor,dogCloseFor,valeFor;readonly List<string> slow=new List<string>();bool lastIntro; /* V30 */
+  int gcPrev; /* V30 r36 */
   void Update(){
-   if(d==null)return;frames++;float dt=Time.realtimeSinceStartup-lastFrame;lastFrame=Time.realtimeSinceStartup;if(frames>30&&dt>.75f)Fault("hitch",$"{dt:F2} s frame");
+   if(d==null)return;frames++;float dt=Time.realtimeSinceStartup-lastFrame;lastFrame=Time.realtimeSinceStartup;if(frames>30&&dt>.75f)Fault("hitch",$"{dt:F2} s frame (gc +{System.GC.CollectionCount(0)-gcPrev}, heap {System.GC.GetTotalMemory(false)/1048576} MB, audio pools {ServiceAudio.Loads}, last {ServiceAudio.LastLoad}, in car {(d.Player&&d.Player.InCar)})");gcPrev=System.GC.CollectionCount(0);
    if(Time.realtimeSinceStartup<90f&&slow.Count<80){bool iv=d.Presentation&&d.Presentation.IntroVisible;if(iv!=lastIntro){lastIntro=iv;slow.Add($"  {Time.realtimeSinceStartup:F2} s: intro {(iv?"shown":"over")} (frame {Time.frameCount}, phase {d.Phase})");}
     if(dt>.08f&&frames>1)slow.Add($"  {Time.realtimeSinceStartup:F2} s: {dt*1000:F0} ms frame {Time.frameCount}, phase {d.Phase}, scenario {scenario}, gc {System.GC.CollectionCount(0)}, heap {System.GC.GetTotalMemory(false)/1048576} MB");} /* V30 */
    var w=d.Scene.Walker?d.Scene.Walker.transform.position:Vector3.zero;var car=d.Scene.Car;

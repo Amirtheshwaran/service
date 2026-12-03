@@ -10,7 +10,7 @@ namespace ServiceGameV2 {
   public DogMode Mode {get;private set;}=DogMode.Home;
   public bool DogBusy=>Mode!=DogMode.Home;
   public int Barks {get;private set;}
-  public float ClosestApproach {get;private set;}=99;readonly Vector3[] stepDirs=new Vector3[16];
+  public float ClosestApproach {get;private set;}=99;public int Cornered {get;private set;}readonly Vector3[] stepDirs=new Vector3[16];
   public Vector3 DogPosition=>dog?dog.position:Vector3.zero;
   CapsuleCollider dogBody;bool ghost;float pressedFor;public bool BodyYielded=>ghost;public int Yields {get;private set;}
   bool charged;Vector3 escortGoal;float nextBark,nextPath,modeSince,porchSince,weaveFlip;int weaveSide=1;Vector3 porchSpot,goalCache;bool porchPicked;string curState;
@@ -138,11 +138,12 @@ namespace ServiceGameV2 {
    if(away.magnitude<keep&&!petting&&!(calmNow&&!rushed&&Time.time<petRest)){var a=away.sqrMagnitude>.01f?away.normalized:-Flat3(d.Scene.Walker.transform.forward).normalized;
     // straight away first; where that is the steps or the porch (the foot of the steps), sideways off the line you walk, or back past you
     var head=Flat3(d.Scene.Walker.velocity);if(head.sqrMagnitude<.04f)head=Flat3(door-w);if(head.sqrMagnitude<.01f)head=a;head.Normalize();var perp=Vector3.Cross(Vector3.up,head);if(Vector3.Dot(perp,a)<0)perp=-perp;
-    float len=Mathf.Min((calmNow&&!rushed?2.6f:6f)*Time.deltaTime,keep+.1f-away.magnitude); /* calm, an unhurried step aside */
+    float len=Mathf.Min(Mathf.Max((calmNow&&!rushed?2.6f:6f)*Time.deltaTime,calmNow&&!rushed?0f:(keep-away.magnitude)*.5f),keep+.1f-away.magnitude); /* calm, an unhurried step aside */
     // V28: at the foot of Correll's steps all five could be refused and you walked into him - then any way round that is open
     stepDirs[0]=a;stepDirs[1]=perp;stepDirs[2]=(perp-head*.6f).normalized;stepDirs[3]=-perp;stepDirs[4]=(-perp-head*.6f).normalized;for(int k=1;k<12;k++)stepDirs[4+k]=Quaternion.Euler(0,k*30,0)*a;
-    foreach(var dir in stepDirs){var to=dog.position+dir*len;
-     if(Ground(ref to)&&!OnBuilt&&!Indoors(p,to)&&to.y<door.y-.4f&&Mathf.Abs(to.y-dog.position.y)<.35f){backed=Flat(to-dog.position).magnitude;moved+=backed;dog.position=to;break;}}}
+    float m0=moved;foreach(var dir in stepDirs){var to=dog.position+dir*len;
+     if(Ground(ref to)&&!OnBuilt&&!Indoors(p,to)&&to.y<door.y-.4f&&Mathf.Abs(to.y-dog.position.y)<.35f){backed=Flat(to-dog.position).magnitude;moved+=backed;dog.position=to;break;}}
+    if(moved<=m0&&away.magnitude<keep-.15f)foreach(var dir in stepDirs){var to=dog.position+dir*len;if(Ground(ref to)&&!Indoors(p,to)&&to.y<door.y-.05f&&Mathf.Abs(to.y-dog.position.y)<.5f){backed=Flat(to-dog.position).magnitude;moved+=backed;dog.position=to;Cornered++;break;}}} /* V30 r36: cornered, a looser step */
    if(!calmNow)ClosestApproach=Mathf.Min(ClosestApproach,Flat(dog.position-w).magnitude); // the distance he keeps while he is worked up
    float v=moved/Mathf.Max(Time.deltaTime,1e-4f);DogTravel+=moved;
    // V27 ("he turns away when you move towards him, then has to turn round - keep facing you while backing up"): a calm

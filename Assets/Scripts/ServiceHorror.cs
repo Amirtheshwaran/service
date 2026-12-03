@@ -121,7 +121,7 @@ namespace ServiceGameV2 {
     if(lunging)Lunge();
     if(scared){if(Elapsed>.25f&&(!d.Scare.Playing||d.Scare.Black)){Phase=PursuitPhase.Caught;Elapsed=0;}return;}
     if(!impactPlayed&&Elapsed>=strikeAt+.48f){impactPlayed=true;d.Audio.HorrorAt("impact",d.Scene.View.transform.position,.55f);}
-   d.Player.FocusOn(CaptureFocus(),1-Mathf.Exp(-Time.deltaTime*15));
+   d.Player.ScareLook(CaptureFocus(),1-Mathf.Exp(-Time.deltaTime*15));
     if(Elapsed>=strikeAt+1.25f){Phase=PursuitPhase.Caught;Elapsed=0;}return;
    }
    if(ForcedLook)d.Player.GlanceAt(Agent.transform.position+Vector3.up*1.2f,Elapsed>=1.05f);

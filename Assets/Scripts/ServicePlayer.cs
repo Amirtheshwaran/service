@@ -24,7 +24,7 @@ namespace ServiceGameV2
         public bool SmokeBrake;
         public bool Braking { get; private set; } /* V30: the brake lights */
         public float Throttle { get; private set; }
-        float stopHold; /* V30: an S-stop holds the car while the thing stands in the mirror */
+        float stopHold,zoomUntil,slamUntil; public static float ZoomFov=40f,ZoomMin=22f,ZoomFrame=3.2f,SlamRate=26f,SlamHold=1.3f;float zoomTo=40f,zoomMin=99f;bool slammed;public int ScareLooks {get;private set;} public static System.Action<string> ScareNote; /* V30 r36: tours log each look */ public int Slams {get;private set;} public bool Zooming=>Time.time<zoomUntil; public bool Slamming=>Time.time<slamUntil; /* V30 r35: scare zoom + hard stop */ /* V30: an S-stop holds the car while the thing stands in the mirror */
         public float FovPull; /* V30: 0 = none; otherwise the field of view the game is easing to (the glance at the mirror) */
         public float SteeringInput=>steer;
         public float SignedSpeed=>speed;
@@ -131,10 +131,10 @@ namespace ServiceGameV2
             // Opposite pedal input brakes first; reversal starts only after reaching rest.
             bool opposing=Mathf.Abs(speed)>.12f&&throttle*speed<0;
             if(opposing)stopHold=Mathf.Sign(throttle);else if(throttle*stopHold<=.1f)stopHold=0;
-            bool holding=!opposing&&stopHold!=0&&throttle*stopHold>.1f&&d.Omens&&d.Omens.BrakeShowing;
+            bool holding=!opposing&&stopHold!=0&&throttle*stopHold>.1f&&d.Omens&&d.Omens.BrakeShowing;bool slam=Time.time<slamUntil||(slammed&&Time.time<zoomUntil); /* V30 r35: stopped dead and held while you look */
             Braking=(brake||opposing||holding)&&(EngineRunning||IsStarting);Throttle=throttle;
-            float target=!EngineRunning||brake||opposing||holding?0:throttle*(throttle>0?14:3.5f);
-            float rate=brake?14:opposing||holding?9:Mathf.Abs(throttle)<.1f?2.1f:3.3f;
+            float target=!EngineRunning||brake||opposing||holding||slam?0:throttle*(throttle>0?14:3.5f);
+            float rate=slam?SlamRate:brake?14:opposing||holding?9:Mathf.Abs(throttle)<.1f?2.1f:3.3f;
             speed=Mathf.MoveTowards(speed,target,rate*Time.deltaTime);
             acceleration=Mathf.Lerp(acceleration,(speed-previousSpeed)/Mathf.Max(.001f,Time.deltaTime),1-Mathf.Exp(-Time.deltaTime*5));previousSpeed=speed;
             float wheelAngle=steer*Mathf.Lerp(29,15,Mathf.InverseLerp(3,14,Speed));
@@ -229,7 +229,7 @@ namespace ServiceGameV2
             if(!s)return;if(d.Scare&&d.Scare.Playing)return;bool active=d.Phase==ServicePhase.Playing&&!d.PaperOpen;
             if(blur)blur.intensity.value=active?MotionBlurAmount:0;
             if(!active)return;
-            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,FovPull>1f&&InCar?FovPull:!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*(FovPull>1f&&InCar?4f:6f)));
+            s.View.fieldOfView=Mathf.Lerp(s.View.fieldOfView,FovPull>1f&&InCar?FovPull:Time.time<zoomUntil?zoomTo:!InCar&&Sprinting?74:!InCar&&Running?70:68,1-Mathf.Exp(-Time.deltaTime*(FovPull>1f&&InCar?4f:Time.time<zoomUntil?5f:6f)));if(Time.time<zoomUntil)zoomMin=Mathf.Min(zoomMin,s.View.fieldOfView);else if(zoomMin<98f){if(ScareNote!=null)ScareNote("look over, zoomed in to "+zoomMin.ToString("F0")+" deg");zoomMin=99f;}
             if(InCar){
                 float motion=CameraMotion*Mathf.Clamp01(Speed/6);
                 var offset=new Vector3(-steer*motion*.018f,Mathf.Sin(Time.time*17)*motion*.0015f,-acceleration*CameraMotion*.0015f);
@@ -321,7 +321,7 @@ namespace ServiceGameV2
             StopEngine(); IgnitionDelayPending = false; SmokeThrottle = 0; System.Array.Clear(saidPark,0,saidPark.Length); RefillStamina();
             TeleportCar(point, rotation);
             EnterCar();
-            FovPull=0;stopHold=0;if(s.View)s.View.fieldOfView=68; /* V30 */
+            FovPull=0;stopHold=0;zoomUntil=slamUntil=0;slammed=false;if(s.View)s.View.fieldOfView=68; /* V30 */
         }
         public void TeleportCar(Vector3 point, Quaternion rotation)
         {
@@ -342,6 +342,8 @@ namespace ServiceGameV2
             var target=returning?s.Walker.transform.rotation*Quaternion.Euler(pitch,0,0):Quaternion.LookRotation(point-s.View.transform.position);
             s.View.transform.rotation=Quaternion.Slerp(s.View.transform.rotation,target,1-Mathf.Exp(-Time.deltaTime*(returning?14:7)));
         }
+        /* V30 r35: a scare look - pulled to it and zoomed in; at the wheel above a crawl the car stops dead with a tyre screech */
+        public void ScareLook(Vector3 point,float blend,float slamNear=26f){if(Time.time>=zoomUntil+.4f){slammed=false;ScareLooks++;if(ScareNote!=null&&s&&s.View)ScareNote("scare look "+ScareLooks+": "+Vector3.Distance(s.View.transform.position,point).ToString("F1")+" m, "+(InCar?"in the car at "+Speed.ToString("F1")+" m/s":"on foot"));}if(InCar&&!slammed&&s&&s.Car){var gap=point-s.Car.position;gap.y=0;if(Speed<=3f)slammed=true;else if(gap.magnitude<slamNear){slammed=true;slamUntil=Time.time+SlamHold;Slams++;if(ScareNote!=null)ScareNote("stopped dead from "+Speed.ToString("F1")+" m/s, "+gap.magnitude.ToString("F1")+" m short, screech");if(d.Audio)d.Audio.Screech(s.Car.position,Speed);}}zoomUntil=Time.time+.3f;if(s&&s.View)zoomTo=Mathf.Clamp(2f*Mathf.Atan(ZoomFrame/Mathf.Max(.5f,Vector3.Distance(s.View.transform.position,point)))*Mathf.Rad2Deg,ZoomMin,ZoomFov);FocusOn(point,blend);}
         public void FocusOn(Vector3 point,float blend){
             var offset=point-s.View.transform.position;
             if(InCar){var local=s.DriverSeat.InverseTransformDirection(offset);float ty=Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,tp=-Mathf.Atan2(local.y,new Vector2(local.x,local.z).magnitude)*Mathf.Rad2Deg-11;yaw=Mathf.LerpAngle(yaw,Mathf.Clamp(ty,-100,100),blend);pitch=Mathf.Lerp(pitch,Mathf.Clamp(tp,-35,48),blend);return;}
