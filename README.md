@@ -2,11 +2,11 @@
 
 > An atmospheric first-person horror game about serving civil process documents across rural Hollis County after dark.
 >
-> **Development Status**: Active development - currently at Version 39.
+> **Quick Start (Windows 64-bit)**: Download the playable build from [Releases](https://github.com/Amirtheshwaran/service/releases), unzip, and run `Service.exe`. *(GitHub's "Download ZIP" omits the scene file stored in Git LFS.)*
 
 [![Unity](https://img.shields.io/badge/Unity-6000.6.0f1%20URP-black?style=flat-square&logo=unity)](https://unity.com/)
-[![Status](https://img.shields.io/badge/Status-Active%20Development%20(v39)-yellow?style=flat-square)](https://github.com/Amirtheshwaran/service)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2064--bit-blue?style=flat-square)](https://unity.com/)
+[![Release](https://img.shields.io/badge/Release-v1.0.0%20(Build%20v39)-orange?style=flat-square)](https://github.com/Amirtheshwaran/service/releases)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2064--bit-blue?style=flat-square)](https://github.com/Amirtheshwaran/service/releases)
 [![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-lightgrey?style=flat-square)](LICENSE)
 
 ![Cockpit driving at night in Hollis County](docs/images/hero-cockpit.jpg)
@@ -24,8 +24,17 @@ There is no combat. Survival depends on keen observation, composure, and knowing
 - **Custom VHS and Camcorder Visuals**: Authentic analog post-processing with adjustable tape degradation, edge fringing, and dynamic gamma-space color grading built on Unity URP.
 - **Tension and Pursuit Mechanics**: Encounter logic with stamina-limited sprint escapes, composure-based horror encounters, brake-light rear-view mirror encounters, framed zoom moments, and proximity light/camera stutter.
 - **First-Person Hands and Gestures**: Dedicated animations for vehicle steering, knocking, handing over papers, placing notices, flashlight grip, and door interactions.
-- **Spatial Audio and Foley**: Authentic field recordings, Great Horned Owl canopy calls, dry leaves footsteps, and distance-attenuated environmental acoustics.
+- **Spatial Audio and Foley**: Custom environmental audio mixing, Great Horned Owl canopy calls, dry leaves footsteps, and distance-attenuated acoustics.
 - **Automated Regression Suite**: In-engine smoke test suite verifying route dockets, collision bounds, prop placement, and lighting sanity.
+
+## Proposal vs. Final Game
+
+Several deliberate design adjustments were made during production to strengthen pacing and usability:
+
+- **Jumpscares on Capture**: The game builds slow-burn atmospheric dread throughout each shift, reserving a decisive jumpscare for capture/failure states.
+- **Night-Only Shifts**: Gameplay focuses exclusively on night shifts to preserve visibility tension, headlight/flashlight pacing, and rural isolation.
+- **Doorway Interactions**: Instead of residents slamming doors on arrival, encounters branch through doorstep dialogue, knock/retreat sequences, and interior ambushes.
+- **Clipboard Docket**: Replaced a separate map screen with a diegetic in-car clipboard (`Tab`) combining route directions, delivery status, and `MY NOTES`.
 
 ## Gameplay Gallery
 
@@ -58,25 +67,35 @@ There is no combat. Survival depends on keen observation, composure, and knowing
 
 ## Technical Details
 
-- **Engine and Pipeline**: Built in Unity 6 (6000.6.0f1) utilizing the Universal Render Pipeline (URP).
+- **Engine and Pipeline**: Built in Unity 6 (`6000.6.0f1`) utilizing the Universal Render Pipeline (URP).
 - **Large Asset Management**: Version-controlled using Git LFS for large level scenes (`HollisCounty.unity`).
 - **Post-Processing**: Custom shader passes implementing retro camcorder dithering, vignette, scanlines, and adaptive torch exposure.
 - **Verification**: Built-in automated headless test framework covering player movement, route triggers, door interactions, and placement audits.
 
-## Running the Project
+## How to Play
 
-1. Install **Unity 6 (6000.6.0f1)** via Unity Hub.
-2. Clone this repository (ensure Git LFS is installed and run `git lfs pull` to fetch scene assets):
+### Option 1: Standalone Build (Recommended)
+1. Download the release archive from the [Releases](https://github.com/Amirtheshwaran/service/releases) page.
+2. Extract the zip file.
+3. Launch `Service.exe` (Windows 64-bit).
+
+### Option 2: Running in Unity
+1. Install **Unity 6 (`6000.6.0f1`)** via Unity Hub.
+2. Clone this repository with Git LFS installed:
    ```bash
    git clone https://github.com/Amirtheshwaran/service.git
-   cd service/ServiceProject
+   cd service
    git lfs pull
    ```
-3. Open the `ServiceProject` directory in Unity Hub.
+3. Open the cloned `service` folder in Unity Hub.
 4. In the Project tab, open `Assets/Scenes/HollisCounty.unity`.
 5. Press **Play**.
 
-## License and Credits
+## Original Work vs. External Assets
+
+- **Student-Created Systems and Content**: All C# gameplay, AI, director, vehicle, UI, audio mixing, and automated test scripts; custom URP post-processing shaders; the `HollisCounty.unity` level, terrain, spline road, and room-by-room house layouts; all narrative writing, dialogue, doorstep notes, summons, and achievement definitions; and custom typeset document textures.
+- **External Base Assets**: Select 3D models, textures, fonts, and audio recordings are used under CC0, CC BY, SIL Open Font License, or standard Unity Asset Store licenses. Full attributions are documented in [ASSET-CREDITS.txt](ASSET-CREDITS.txt).
+
+## License
 
 - **Original Project Code and Design**: All Rights Reserved for personal portfolio and educational evaluation. See [LICENSE](LICENSE) for details.
-- **Third-Party Assets**: Audio recordings, 3D models, textures, and fonts are used under CC0, CC BY, SIL Open Font License, or standard commercial licenses. Full links and attributions are documented in [ASSET-CREDITS.txt](ASSET-CREDITS.txt).
