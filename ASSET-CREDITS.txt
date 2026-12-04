@@ -310,4 +310,14 @@ V27 (audio expansion, owls, streetlamps)
 - Car horn: Flooded Grounds by Sandro T (Unity Asset Store EULA), routed through far audio.
 - Drive lamps: Kenney "City Kit Roads" street_lamp_01 (CC0, already imported in V19).
 
+V28 (furniture overhaul, shift notices, readables)
+- Interior furnishings: Poly Haven CC0 scanned models (ClassicNightstand_01, Sofa_01, WoodenArmchair_01, VintageGrandfatherClock_01, and assorted decor, already imported in V18-V20) deployed across all six properties according to architectural room plans.
+- Night doorstep notices and indoor documents: typeset from Barlow and Kalam (SIL OFL) on weathered paper textures (Assets/ServiceArt/V19/Signs).
+- Sound: ambient tape-wear artifacts and dread audio design using licensed human recordings.
 
+V29 (narrative music box cues)
+- "4 Music Box Tracks" by Aureolus_Omicron (OpenGameArt, https://opengameart.org/node/136996), CC0 - used musicbox1_spooky_waltz.ogg (heard where June is) and musicbox3_sad_tune.ogg (the lullaby) in Assets/Resources/Audio/V29/.
+
+V37 (vehicle screech and gravel skid cues)
+- Tyre screech by waveplaySFX ("[SFX] car screech 2", Freesound, https://freesound.org/people/waveplaySFX/sounds/233558/), CC0 1.0 - trimmed to 1.4 s, faded out, -5 dB (Assets/Resources/Audio/V35/screech/tyre_screech.wav).
+- Gravel skid by kyles ("auto car or van stop brake skid gravel short", Freesound, https://freesound.org/people/kyles/sounds/637161/), CC0 1.0 - tail faded (Assets/Resources/Audio/V35/skid/gravel_skid.wav).

@@ -2,10 +2,10 @@
 
 > An atmospheric first-person horror game about serving civil process documents across rural Hollis County after dark.
 >
-> **Development Status**: Active development - currently working on Version 29.
+> **Development Status**: Active development - currently at Version 39.
 
 [![Unity](https://img.shields.io/badge/Unity-6000.6.0f1%20URP-black?style=flat-square&logo=unity)](https://unity.com/)
-[![Status](https://img.shields.io/badge/Status-Active%20Development%20(v29)-yellow?style=flat-square)](https://github.com/Amirtheshwaran/service)
+[![Status](https://img.shields.io/badge/Status-Active%20Development%20(v39)-yellow?style=flat-square)](https://github.com/Amirtheshwaran/service)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2064--bit-blue?style=flat-square)](https://unity.com/)
 [![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-lightgrey?style=flat-square)](LICENSE)
 
@@ -20,9 +20,9 @@ There is no combat. Survival depends on keen observation, composure, and knowing
 ## Highlights
 
 - **Free-Roam Driving and Foot Exploration**: Drive a 1990s county vehicle along winding rural routes with manual ignition, headlights, radio tuning, and on-foot transitions.
-- **Three-Night Narrative Campaign**: Work multi-shift delivery dockets across five rural parcels and an unsurveyed route, featuring branching dialogue and alternate outcomes.
+- **Three-Night Narrative Campaign**: Work multi-shift delivery dockets across five rural parcels and an unsurveyed route, featuring clipboard investigation notes, depot recaps, alternate endings, and 18 offline achievements.
 - **Custom VHS and Camcorder Visuals**: Authentic analog post-processing with adjustable tape degradation, edge fringing, and dynamic gamma-space color grading built on Unity URP.
-- **Tension and Pursuit Mechanics**: Encounter logic with stamina-limited sprint escapes, composure-based horror encounters, and proximity dread audio.
+- **Tension and Pursuit Mechanics**: Encounter logic with stamina-limited sprint escapes, composure-based horror encounters, brake-light rear-view mirror encounters, framed zoom moments, and proximity light/camera stutter.
 - **First-Person Hands and Gestures**: Dedicated animations for vehicle steering, knocking, handing over papers, placing notices, flashlight grip, and door interactions.
 - **Spatial Audio and Foley**: Authentic field recordings, Great Horned Owl canopy calls, dry leaves footsteps, and distance-attenuated environmental acoustics.
 - **Automated Regression Suite**: In-engine smoke test suite verifying route dockets, collision bounds, prop placement, and lighting sanity.
