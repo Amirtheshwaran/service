@@ -49,6 +49,5 @@ sysinfo.txt
 .DS_Store
 Thumbs.db
 
-# Project notes and logs
-AGENTS.md
+# Project logs
 *.log

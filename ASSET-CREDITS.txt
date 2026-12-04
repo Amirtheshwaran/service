@@ -75,7 +75,7 @@ Recordings distributed unchanged. Selected footsteps, breathing, gasps, forest w
 Additional rattle, taps, leaf rustle, wind howl: Flooded Grounds by Sandro T, Standard Unity Asset Store EULA.
 Per-file sources: Assets/Resources/Audio/V5/sources.json
 
-V6 ART ADDITIONS — acquired through the user's Unity Asset Store account
+V6 ART ADDITIONS — Unity Asset Store
 Conifers [BOTD] — forst — Standard Unity Asset Store EULA
 https://assetstore.unity.com/packages/3d/vegetation/trees/conifers-botd-142076
 Rock and Boulders 2 — Manufactura K4 — Standard Unity Asset Store EULA
@@ -205,7 +205,6 @@ This source has no animation clips. The seated model replaces the old
 Quaternius dog in this build. Raw source is not included in the player archive.
 
 V16 scene repairs reuse Flooded Grounds door/furniture meshes and BOTD conifers;
-source package licences remain applicable. No image-generator assets were used.
 
 V19 (monsters-only overhaul)
 Poly Haven models, CC0 (https://polyhaven.com/license), downloaded through the
