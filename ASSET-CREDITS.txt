@@ -1,6 +1,6 @@
 SERVICE — asset credits
 
-Audio uses human recordings and human sound design. No generative AI media. The horror drone is a pre-existing 2019 sound-design recording.
+Audio uses human recordings and human sound design (no generative AI media); the horror drone is a pre-existing 2019 sound-design recording.
 Edits: trimming, channel downmix, level adjustment, short fades and loop crossfades.
 
 night-crickets — OwlStorm
@@ -204,7 +204,7 @@ Source pose adapted for Unity using Blender; particle fur omitted.
 This source has no animation clips. The seated model replaces the old
 Quaternius dog in this build. Raw source is not included in the player archive.
 
-V16 scene repairs reuse Flooded Grounds door/furniture meshes and BOTD conifers;
+V16 scene repairs reuse Flooded Grounds door/furniture meshes and BOTD conifers; source package licences remain applicable.
 
 V19 (monsters-only overhaul)
 Poly Haven models, CC0 (https://polyhaven.com/license), downloaded through the
@@ -227,8 +227,7 @@ Fonts, SIL Open Font License 1.1 (licence texts in Assets/ServiceArt/V19/Fonts):
 Barlow (street and depot signs), Nothing You Could Do, Indie Flower, Reenie
 Beanie, Kalam, Shadows Into Light (the handwritten door notes).
 Sign faces and door notes are typeset from those fonts on flat colours and ruled
-lines (Sources/V19/signs.py). No image generator, AI or procedural scenery tools
-were used.
+lines (Sources/V19/signs.py).
 
 V20 (menus, navigation, roads, hands)
 - "Blue mailbox on a wooden stand" by Rylae Shylna (Sketchfab user risteralline), CC BY 4.0,
@@ -243,7 +242,7 @@ V20 (menus, navigation, roads, hands)
   and Vehicle_Car_Keys_Mono_01, CC0 (already credited above for the torch click).
 - 911 address plates and mailbox name strips are typeset from Barlow and Kalam (SIL OFL) on flat colour
   (Sources/V20/guide_assets.py). The worn county asphalt is the V19 county asphalt texture with its paint faded and
-  wheel paths darkened (Sources/V20/road_worn.py). No image generator, AI or procedural scenery tool was used.
+  wheel paths darkened (Sources/V20/road_worn.py).
 - Driving hands: the same PSX First Person Arms (Drillimpact, CC0), posed in Blender onto the steering-wheel rim at
   nine wheel angles (Sources/V19/arms_pose.py).
 
@@ -265,7 +264,7 @@ V21 (doorsteps, gestures, time cards, pursuit dread, grass, dice, roads)
 - Verge grass along the county road and Route 9: Flooded Grounds grass prefabs (Unity Asset Store licence), placed
   along the verges with the county's existing URP grass material.
 - The time cards are typed in Courier Prime (SIL OFL, credited earlier). The tape-damage effect is a shader pass
-  on the camcorder filter. No image generator, AI or procedural scenery tool was used.
+  on the camcorder filter.
 
 V23
 - Sound, NOX Sound "Essentials Series", CC0 (cut and trimmed only, Sources/V23/audio_prep.py; per-file list in
@@ -275,8 +274,7 @@ V23
   hearth crackle), Vehicle_Car_Button_Mono_03 (the light switches clicking off in the night-one door scare).
 - Books on the shelves: Poly Haven "book_encyclopedia_set_01" (CC0, already imported in V19), placed in rows on the
   empty bookcases. Doormat: the Flooded Grounds Prop_Rug_D (Unity Asset Store licence), scaled down.
-- Grass: the same Flooded Grounds grass prefabs as V21, redistributed evenly. No image generator, AI or procedural
-  scenery tool was used; the hearth is a flickering light, not a generated flame.
+- Grass: the same Flooded Grounds grass prefabs as V21, redistributed evenly; the hearth is a flickering light, not a generated flame.
 
 V24
 - Fire: Kenney "Particle Pack" 1.1 by Kenney Vleugels (www.kenney.nl), CC0 (licence copied to

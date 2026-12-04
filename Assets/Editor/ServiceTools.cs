@@ -10,6 +10,9 @@ using UnityEngine.Rendering.Universal;
 
 namespace ServiceGameV2.Editor
 {
+    /// <summary>
+    /// Editor utility and batch automation bridge (reads commands from editor-job.txt and writes job-result.txt).
+    /// </summary>
     [InitializeOnLoad]
     public static class ServiceTools
     {

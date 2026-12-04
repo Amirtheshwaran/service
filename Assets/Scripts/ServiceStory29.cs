@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 namespace ServiceGameV2 {
- // V29 ("focus on making the player understand the game's story... players oblivious to games, not even looking at
- // something in situations they are supposed to"): what he knows, written down as he learns it. A NOTES page on the
- // clipboard (Tab), a "notes updated" line when something new goes in, a short recap typed on black at the depot after
- // each night, who each thing in those houses was (said once you have got away from it), and June's music box.
+ // Story tracking: records discovered clues onto the clipboard NOTES page, displays a "notes updated" prompt,
+ // plays depot recaps after each shift, identifies house entities once known, and triggers June's music box.
  public sealed class ServiceStory29:MonoBehaviour {
   ServiceDirector d;readonly List<string> known=new List<string>();readonly bool[] identified=new bool[6];
   public int Unlocks {get;private set;} public string LastUnlocked {get;private set;}="";public float NewAt {get;private set;}=-99;
