@@ -75,9 +75,12 @@ Several deliberate design adjustments were made during production to strengthen 
 ## How to Play
 
 ### Option 1: Standalone Build (Recommended)
-1. Download the release archive from the [Releases](https://github.com/Amirtheshwaran/service/releases) page.
-2. Extract the zip file.
+1. Download the release archive (just under 1 GB) from the [Releases](https://github.com/Amirtheshwaran/service/releases) page.
+2. Extract the zip and keep every file in the `SERVICE-V39` folder together.
 3. Launch `Service.exe` (Windows 64-bit).
+4. If Windows SmartScreen shows "Windows protected your PC" (the game is not code-signed), click **More info**, then **Run anyway**.
+
+**Requirements:** Windows 10/11 64-bit; a DirectX 11 graphics card (a dedicated GPU is recommended; tested on an NVIDIA GeForce RTX 4060 Laptop GPU); about 2 GB of free disk space.
 
 ### Option 2: Running in Unity
 1. Install **Unity 6 (`6000.6.0f1`)** via Unity Hub.
