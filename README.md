@@ -2,7 +2,7 @@
 
 > An atmospheric first-person horror game about serving civil process documents across rural Hollis County after dark.
 >
-> **Quick Start (Windows 64-bit)**: Download the playable build from [Releases](https://github.com/Amirtheshwaran/service/releases), unzip, and run `Service.exe`. *(GitHub's "Download ZIP" omits the scene file stored in Git LFS.)*
+> **Quick Start (Windows 64-bit)**: Download the playable build from [Releases](https://github.com/Amirtheshwaran/service/releases), unzip, and run `Service.exe`. *(GitHub's "Download ZIP" leaves `Assets/Scenes/HollisCounty.unity` as a 134-byte Git LFS pointer instead of the ~103 MB scene file.)*
 
 [![Unity](https://img.shields.io/badge/Unity-6000.6.0f1%20URP-black?style=flat-square&logo=unity)](https://unity.com/)
 [![Release](https://img.shields.io/badge/Release-v1.0.0%20(Build%20v39)-orange?style=flat-square)](https://github.com/Amirtheshwaran/service/releases)
@@ -19,13 +19,13 @@ There is no combat. Survival depends on keen observation, composure, and knowing
 
 ## Highlights
 
-- **Free-Roam Driving and Foot Exploration**: Drive a 1990s county vehicle along winding rural routes with manual ignition, headlights, radio tuning, and on-foot transitions.
+- **Free-Roam Driving and Foot Exploration**: Drive a 1990s county vehicle along winding rural routes with ignition (manual key turn via `Space` or throttle input), fixed low-beam headlights with scripted brownouts, radio tuning, and on-foot transitions.
 - **Three-Night Narrative Campaign**: Work multi-shift delivery dockets across five rural parcels and an unsurveyed route, featuring clipboard investigation notes, depot recaps, alternate endings, and 18 offline achievements.
-- **Custom VHS and Camcorder Visuals**: Authentic analog post-processing with adjustable tape degradation, edge fringing, and dynamic gamma-space color grading built on Unity URP.
+- **Custom VHS and Camcorder Visuals**: Analog-style post-processing with adjustable internal resolution scaling, tape degradation, chromatic edge fringing, and gamma-space color grading built on Unity URP.
 - **Tension and Pursuit Mechanics**: Encounter logic with stamina-limited sprint escapes, composure-based horror encounters, brake-light rear-view mirror encounters, framed zoom moments, and proximity light/camera stutter.
 - **First-Person Hands and Gestures**: Dedicated animations for vehicle steering, knocking, handing over papers, placing notices, flashlight grip, and door interactions.
 - **Spatial Audio and Foley**: Custom environmental audio mixing, Great Horned Owl canopy calls, dry leaves footsteps, and distance-attenuated acoustics.
-- **Automated Regression Suite**: In-engine smoke test suite verifying route dockets, collision bounds, prop placement, and lighting sanity.
+- **Automated Regression Suite**: In-engine automated smoke, visual-survey, tour, and input-chaos test suite verifying route dockets, collision bounds, prop placement, and lighting sanity.
 
 ## Proposal vs. Final Game
 
@@ -54,13 +54,16 @@ Several deliberate design adjustments were made during production to strengthen 
 | --- | --- |
 | **WASD** | Walk / Drive (S reverses vehicle) |
 | **Mouse** | Look around (including cockpit view) |
-| **E / Space / Click** | Interact / knock / enter or exit car / advance dialogue |
-| **R** | Leave documents on marked delivery table |
+| **E** | Interact / knock / enter or exit car / read note / toggle door / hold nerve |
+| **1 / 2 / 3** | Choose dialogue reply |
+| **E / Space / Click** | Advance dialogue / skip time cards (`Click` also closes readable pages) |
+| **R** (or **E**) | Leave documents on marked delivery table |
 | **U** | Mark property as unable to serve |
 | **F** | Toggle flashlight (on foot) |
-| **Space** | Jump (on foot) / turn ignition key (in car) |
+| **Space** | Jump (on foot) / turn ignition key (in car; `W`/`S` throttle also starts engine) |
 | **Ctrl** | Hold to crouch (on foot) |
 | **Shift** | Forward sprint (stamina limited) / vehicle brake |
+| **Q / E** (while sprinting) | Look back over shoulder |
 | **Tab** | Open docket clipboard (in car, stopped) |
 | **V / B** | Toggle radio / cycle radio stations (in car) |
 | **Esc** | Pause menu / close inspected documents |
@@ -68,9 +71,9 @@ Several deliberate design adjustments were made during production to strengthen 
 ## Technical Details
 
 - **Engine and Pipeline**: Built in Unity 6 (`6000.6.0f1`) utilizing the Universal Render Pipeline (URP).
-- **Large Asset Management**: Version-controlled using Git LFS for large level scenes (`HollisCounty.unity`).
-- **Post-Processing**: Custom shader passes implementing retro camcorder dithering, vignette, scanlines, and adaptive torch exposure.
-- **Verification**: Built-in automated headless test framework covering player movement, route triggers, door interactions, and placement audits.
+- **Large Asset Management**: Version-controlled using Git LFS for the main level scene (`Assets/Scenes/HollisCounty.unity`, ~103 MB).
+- **Post-Processing and Torch Control**: Custom URP shader pass implementing gamma-space color grading, dithered color quantization, chromatic edge fringing, vignette, animated film grain, and threat-driven tape tearing/tracking noise (`Assets/ServiceArt/V19/ServiceCamcorder.shader`). Adaptive torch exposure is handled by a C# raycast auto-iris controller (`Assets/Scripts/ServiceTorchExposure.cs`).
+- **Verification**: In-engine automated smoke, visual-survey, tour, and input-chaos test suite invoked via CLI flags (`-serviceSmoke`, `-serviceV19`, `-serviceSurvey`, `-serviceTour`, `-serviceChaos`); captures screenshots, so it requires a rendering context rather than `-nographics` headless mode.
 
 ## How to Play
 
@@ -97,7 +100,7 @@ Several deliberate design adjustments were made during production to strengthen 
 ## Original Work vs. External Assets
 
 - **Student-Created Systems and Content**: All C# gameplay, AI, director, vehicle, UI, audio mixing, and automated test scripts; custom URP post-processing shaders; the `HollisCounty.unity` level, terrain, spline road, and room-by-room house layouts; all narrative writing, dialogue, doorstep notes, summons, and achievement definitions; and custom typeset document textures.
-- **External Base Assets**: Select 3D models, textures, fonts, and audio recordings are used under CC0, CC BY, SIL Open Font License, or standard Unity Asset Store licenses. Full attributions are documented in [ASSET-CREDITS.txt](ASSET-CREDITS.txt).
+- **External Base Assets**: Select 3D models, textures, fonts, and audio recordings are used under CC0, CC BY, CC BY-SA 3.0 / 4.0, SIL Open Font License, Unity Companion License, Renderpeople/BlenderKit sample terms, or standard Unity Asset Store licenses. Full attributions are documented in [ASSET-CREDITS.txt](ASSET-CREDITS.txt).
 
 ## License
 
